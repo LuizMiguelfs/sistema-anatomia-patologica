@@ -20,6 +20,11 @@ SOLICITACOES = {
     "103": {"tipo_exame": "HP", "prontuario_aghu": "11110003", "paciente_nome": "PACIENTE FICTICIO TRES"},
 }
 
+CASSETES_DUAS_AMOSTRAS = [
+    {"identificacao": "A1", "descricao": "Fragmento A", "fragmentos": 1, "fragmentos_varios": False},
+    {"identificacao": "B1", "descricao": "Fragmento B", "fragmentos": 1, "fragmentos_varios": False},
+]
+
 
 class AghuFalso(AghuSolicitacaoProviderInterface):
     """AGHU simulado com três solicitações (HP, CO e HP)."""
@@ -116,7 +121,7 @@ def test_retirar_so_recepcao_e_desfazer(api):
 
     # Depois que a fase seguinte salva algo, não dá mais para desfazer.
     client.post(f"/api/solicitacoes/{ids['101']}/retirar", headers=REC)
-    client.put(f"/api/fases/MACROSCOPIA/solicitacoes/{ids['101']}", json={"dados": {"qtd_fragmentos": 1}}, headers=RES)
+    client.put(f"/api/fases/MACROSCOPIA/solicitacoes/{ids['101']}", json={"dados": {"observacoes": "rascunho"}}, headers=RES)
     assert client.post(f"/api/solicitacoes/{ids['101']}/desfazer-retirada", headers=REC).status_code == 409
 
 
@@ -137,18 +142,18 @@ def test_salvar_concluir_obrigatorios_e_perfis(api):
     client.post(f"/api/solicitacoes/{solicitacao}/retirar", headers=REC)
     url = f"/api/fases/MACROSCOPIA/solicitacoes/{solicitacao}"
 
-    assert client.put(url, json={"dados": {"qtd_fragmentos": 2}}, headers=LAB).status_code == 403
+    assert client.put(url, json={"dados": {"observacoes": "rascunho"}}, headers=LAB).status_code == 403
     assert client.put(url, json={"dados": {"campo_que_nao_existe": "x"}}, headers=RES).status_code == 422
-    r = client.put(url, json={"dados": {"qtd_fragmentos": 2}}, headers=RES)  # Salvar sem obrigatórios
+    r = client.put(url, json={"dados": {"observacoes": "rascunho"}}, headers=RES)  # Salvar sem obrigatórios
     assert r.status_code == 200 and r.json()["situacao"] == "RASCUNHO" and r.json()["pendente"] is True
 
     r = client.post(f"{url}/concluir", json={"dados": {}}, headers=RES)
-    assert r.status_code == 422 and "Descrição macroscópica" in r.json()["detail"]
+    assert r.status_code == 422 and "Cassetes por amostra" in r.json()["detail"]
 
-    completo = {"descricao_macroscopica": "Fragmento", "qtd_cassetes": 1, "laudo_macroscopico": "Laudo"}
+    completo = {"descricao_macroscopica": "Fragmento", "cassetes": CASSETES_DUAS_AMOSTRAS, "laudo_macroscopico": "Laudo"}
     r = client.post(f"{url}/concluir", json={"dados": completo}, headers=RES)
     assert r.status_code == 200, r.text
-    assert r.json()["situacao"] == "CONCLUIDA" and r.json()["dados"]["qtd_fragmentos"] == 2
+    assert r.json()["situacao"] == "CONCLUIDA" and r.json()["dados"]["observacoes"] == "rascunho"
     assert r.json()["solicitacao"]["etapa_atual"] == "PROCESSAMENTO"
 
     # Concluída continua na mesma fila (não pendente) e ainda pode ser editada.
@@ -176,7 +181,7 @@ def test_microscopia_residente_preenche_e_patologista_conclui(api):
     solicitacao = ids["101"]
     client.post(f"/api/solicitacoes/{solicitacao}/retirar", headers=REC)
     client.post(f"/api/fases/MACROSCOPIA/solicitacoes/{solicitacao}/concluir", headers=RES, json={"dados": {
-        "descricao_macroscopica": "F", "qtd_fragmentos": 1, "qtd_cassetes": 1, "laudo_macroscopico": "L"}})
+        "descricao_macroscopica": "F", "cassetes": CASSETES_DUAS_AMOSTRAS, "laudo_macroscopico": "L"}})
     client.post(f"/api/fases/PROCESSAMENTO/solicitacoes/{solicitacao}/concluir", headers=LAB, json={"dados": {
         "inicio": "Histotécnico", "qtd_blocos": 1, "qtd_laminas": 2}})
     url = f"/api/fases/MICROSCOPIA/solicitacoes/{solicitacao}"
@@ -199,7 +204,7 @@ def test_ihq_pedida_na_microscopia_volta_para_microscopia(api):
     solicitacao = ids["103"]
     client.post(f"/api/solicitacoes/{solicitacao}/retirar", headers=REC)
     client.post(f"/api/fases/MACROSCOPIA/solicitacoes/{solicitacao}/concluir", headers=RES, json={"dados": {
-        "descricao_macroscopica": "F", "qtd_fragmentos": 1, "qtd_cassetes": 1, "laudo_macroscopico": "L"}})
+        "descricao_macroscopica": "F", "cassetes": CASSETES_DUAS_AMOSTRAS, "laudo_macroscopico": "L"}})
     client.post(f"/api/fases/PROCESSAMENTO/solicitacoes/{solicitacao}/concluir", headers=LAB, json={"dados": {
         "inicio": "Preparo manual", "qtd_blocos": 1, "qtd_laminas": 1}})
     r = client.post(f"/api/solicitacoes/{solicitacao}/encaminhar", json={"destino": "IHQ", "motivo": "painel"}, headers=PAT)
@@ -225,11 +230,12 @@ def test_historico_da_solicitacao_para_todos_os_perfis(api):
     client, _, ids = api
     solicitacao = ids["101"]
     assert client.post(f"/api/solicitacoes/{solicitacao}/retirar", headers=REC).status_code == 200
-    rascunho = {"dados": {"descricao_macroscopica": "Fragmento fictício"}}
+    rascunho = {"dados": {"observacoes": "Fragmento fictício"}}
     assert client.put(f"/api/fases/MACROSCOPIA/solicitacoes/{solicitacao}", json=rascunho, headers=RES).status_code == 200
     form = client.get(f"/api/fases/MACROSCOPIA/solicitacoes/{solicitacao}", headers=RES).json()
     completo = {c["nome"]: (1 if c["tipo"] == "numero" else True if c["tipo"] == "sim_nao"
-                            else (c.get("opcoes") or ["x"])[0] if c["tipo"] == "opcao" else "Texto fictício")
+                            else (c.get("opcoes") or ["x"])[0] if c["tipo"] == "opcao"
+                            else CASSETES_DUAS_AMOSTRAS if c["tipo"] == "cassetes" else "Texto fictício")
                 for c in form["campos"]}
     r = client.post(f"/api/fases/MACROSCOPIA/solicitacoes/{solicitacao}/concluir", json={"dados": completo}, headers=RES)
     assert r.status_code == 200, r.text
@@ -281,7 +287,7 @@ def test_concluir_sem_obrigatorios_nao_avanca(api):
     sid = ids["101"]
     assert client.post(f"/api/solicitacoes/{sid}/retirar", headers=REC).status_code == 200
     r = client.post(f"/api/fases/MACROSCOPIA/solicitacoes/{sid}/concluir",
-                    json={"dados": {"descricao_macroscopica": "Só a descrição"}}, headers=RES)
+                    json={"dados": {"observacoes": "Só observações"}}, headers=RES)
     assert r.status_code == 422 and "Preencha os campos obrigatórios" in r.json()["detail"]
     detalhe = client.get(f"/api/solicitacoes/{sid}", headers=RES).json()
     assert detalhe["etapa_atual"] == "MACROSCOPIA"

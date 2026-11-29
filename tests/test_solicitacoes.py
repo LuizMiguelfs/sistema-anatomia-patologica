@@ -200,8 +200,19 @@ async def test_abrir_solicitacao_validacoes_e_perfil():
 # --- UC017: concluir etapa (só pela retirada ou pelo formulário da fase) ----
 def _formulario_completo(etapa: str, tipo: str = "HP") -> Dict[str, Any]:
     """Todos os campos da fase com valores fictícios válidos."""
+    cassetes = [
+        {"identificacao": "A1", "descricao": "Fragmento A", "fragmentos": 1, "fragmentos_varios": False},
+        {"identificacao": "B1", "descricao": "Fragmento B", "fragmentos": 1, "fragmentos_varios": False},
+    ]
+
     def valor(c):
-        return {"numero": 1, "sim_nao": True, "opcao": (c.get("opcoes") or ["x"])[0]}.get(c["tipo"], "Texto fictício")
+        return {
+            "numero": 1,
+            "sim_nao": True,
+            "opcao": (c.get("opcoes") or ["x"])[0],
+            "cassetes": cassetes,
+        }.get(c["tipo"], "Texto fictício")
+
     return {c["nome"]: valor(c) for c in campos_da_fase(etapa, tipo)}
 
 

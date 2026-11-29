@@ -5,8 +5,8 @@ de propósito: ela NÃO é lida de `src/helpers/formularios_fase.py`. Assim, mud
 permissão no código sem mudar esta tabela (e a combinada com a equipe) quebra o teste.
 
 Para cada ação e cada perfil, o teste prepara uma solicitação no estado certo e confere:
-* perfil da matriz → 200 (a ação funciona de verdade para ele);
-* qualquer outro perfil → 403.
+- perfil da matriz → 200 (a ação funciona de verdade para ele);
+- qualquer outro perfil → 403.
 
 Também confere a regra "vê tudo, edita só o seu": todos os perfis abrem filas e formulários,
 e as flags `pode_salvar` / `pode_concluir` / `editavel` seguem a mesma matriz.
@@ -136,6 +136,7 @@ def _valor_ficticio(campo: Dict[str, Any]) -> Any:
         "numero": 1,
         "sim_nao": True,
         "opcao": (campo.get("opcoes") or [None])[0],
+        "cassetes": [{"identificacao": "A1", "descricao": "Fragmento", "fragmentos": 1, "fragmentos_varios": False}],
     }.get(campo["tipo"], "Texto fictício")
 
 

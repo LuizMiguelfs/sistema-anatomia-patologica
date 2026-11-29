@@ -142,7 +142,11 @@ def test_indicadores_contam_so_o_que_o_fluxo_registra(api):
     client, ids = api
     sid = ids["101"]  # HP
     assert client.post(f"/api/solicitacoes/{sid}/retirar", headers=REC).status_code == 200
-    macro = {"descricao_macroscopica": "x", "qtd_fragmentos": 1, "qtd_cassetes": 1, "laudo_macroscopico": "x"}
+    macro = {
+        "descricao_macroscopica": "x",
+        "cassetes": [{"identificacao": "A1", "descricao": "Fragmento", "fragmentos": 1, "fragmentos_varios": False}],
+        "laudo_macroscopico": "x",
+    }
     assert client.post(f"/api/fases/MACROSCOPIA/solicitacoes/{sid}/concluir", json={"dados": macro}, headers=RES).status_code == 200
     proc = {"inicio": "Histotécnico", "qtd_blocos": 1, "qtd_laminas": 2}
     assert client.post(f"/api/fases/PROCESSAMENTO/solicitacoes/{sid}/concluir", json={"dados": proc}, headers=LAB).status_code == 200

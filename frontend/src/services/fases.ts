@@ -5,9 +5,11 @@
  * o setor), então a tela não precisa mudar quando os campos mudarem.
  */
 import api from './api';
+import { amostrasComCodigo, mensagemDoErro, normalizarCassetes, validarCassetes } from './cassetes';
+import type { AmostraAghu, Cassete } from './cassetes';
 
-export type TipoCampo = 'texto' | 'texto_longo' | 'numero' | 'sim_nao' | 'opcao';
-export type ValorCampo = string | number | boolean | null;
+export type TipoCampo = 'texto' | 'texto_longo' | 'numero' | 'sim_nao' | 'opcao' | 'cassetes';
+export type ValorCampo = string | number | boolean | null | Cassete[];
 
 export interface CampoFormulario {
   nome: string;
@@ -117,14 +119,30 @@ export async function concluirFormulario(etapa: string, id: number, dados: Recor
   return (await api.post<FormularioFase>(`/api/fases/${etapa}/solicitacoes/${id}/concluir`, { dados })).data;
 }
 
-/** Valor vazio para o formulário (mesma regra do backend). */
+/** Valor vazio para o formulário (mesma regra do backend). Lista sem itens também é vazia. */
 export function vazio(valor: ValorCampo | undefined): boolean {
-  return valor === null || valor === undefined || (typeof valor === 'string' && !valor.trim());
+  return valor === null || valor === undefined
+    || (typeof valor === 'string' && !valor.trim())
+    || (Array.isArray(valor) && valor.length === 0);
 }
 
-/** Rótulos dos campos obrigatórios ainda vazios (mesma regra do backend, para avisar antes de enviar). */
-export function camposFaltando(campos: CampoFormulario[], dados: Record<string, ValorCampo>): string[] {
-  return campos.filter((c) => c.obrigatorio && vazio(dados[c.nome])).map((c) => c.rotulo);
+/**
+ * Rótulos dos campos obrigatórios ainda vazios (mesma regra do backend, para avisar antes de enviar).
+ * Para o campo `cassetes`, acrescenta os problemas da lista (sequência, fragmentos, amostra sem cassete).
+ */
+export function camposFaltando(
+  campos: CampoFormulario[], dados: Record<string, ValorCampo>, amostras: AmostraAghu[] = [],
+): string[] {
+  const faltando: string[] = [];
+  campos.forEach((c) => {
+    if (c.obrigatorio && vazio(dados[c.nome])) {
+      faltando.push(c.rotulo);
+    } else if (c.tipo === 'cassetes' && Array.isArray(dados[c.nome])) {
+      const lista = normalizarCassetes(dados[c.nome]);
+      validarCassetes(amostrasComCodigo(amostras), lista).forEach((e) => faltando.push(`${c.rotulo}: ${mensagemDoErro(e)}`));
+    }
+  });
+  return faltando;
 }
 
 /** Só os campos que o perfil pode editar entram no envio; números chegam como número. */
@@ -132,7 +150,10 @@ export function dadosParaEnvio(campos: CampoFormulario[], dados: Record<string, 
   const saida: Record<string, ValorCampo> = {};
   campos.filter((c) => c.editavel !== false).forEach((c) => {
     const valor = dados[c.nome];
-    if (c.tipo === 'numero' && typeof valor === 'string') {
+    if (c.tipo === 'cassetes') {
+      const lista = normalizarCassetes(valor);
+      saida[c.nome] = lista.length ? lista : null;
+    } else if (c.tipo === 'numero' && typeof valor === 'string') {
       saida[c.nome] = valor.trim() === '' ? null : Number(valor);
     } else {
       saida[c.nome] = vazio(valor) ? null : (valor as ValorCampo);
