@@ -33,8 +33,7 @@ FASES: List[Dict[str, Any]] = [
         "salvar": [PERFIL_RESIDENTE], "concluir": [PERFIL_RESIDENTE],
         "campos": [
             {"nome": "descricao_macroscopica", "rotulo": "Descrição macroscópica", "tipo": "texto_longo", "obrigatorio": True},
-            {"nome": "qtd_fragmentos", "rotulo": "Nº de fragmentos", "tipo": "numero", "obrigatorio": True},
-            {"nome": "qtd_cassetes", "rotulo": "Nº de cassetes", "tipo": "numero", "obrigatorio": True},
+            {"nome": "cassetes", "rotulo": "Cassetes por amostra", "tipo": "cassetes", "obrigatorio": True},
             {"nome": "laudo_macroscopico", "rotulo": "Laudo macroscópico", "tipo": "texto_longo", "obrigatorio": True},
             _OBSERVACOES,
         ],

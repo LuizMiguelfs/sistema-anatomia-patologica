@@ -19,6 +19,7 @@ from ..helpers.aghu_csv_helper import identificar_amostras
 from ..helpers.formularios_fase import (
     DIAS_EDICAO_APOS_CONCLUSAO, FASES, FASES_POR_ETAPA, campos_da_fase,
 )
+from ..helpers.macroscopia_cassetes import normalizar_cassetes, validar_dados_macroscopia
 from ..providers.interfaces.solicitacao_provider_interface import SolicitacaoProviderInterface
 from .solicitacao_controller import (
     STATUS_ARQUIVADO, _agora, _solicitacao_ou_404, _esta_em_desvio, _exigir_sem_pendencias, _gravar,
@@ -101,7 +102,7 @@ async def listar_fila(
 def _normalizar_valor(campo: Dict[str, Any], valor: Any) -> Any:
     """Valida e normaliza o valor conforme o tipo do campo; vazio vira None."""
     rotulo = campo["rotulo"]
-    if valor is None or (isinstance(valor, str) and not valor.strip()):
+    if valor is None or (isinstance(valor, str) and not valor.strip()) or valor == []:
         return None
     tipo = campo["tipo"]
     if tipo in ("texto", "texto_longo"):
@@ -127,6 +128,11 @@ def _normalizar_valor(campo: Dict[str, Any], valor: Any) -> Any:
         if valor not in campo.get("opcoes", []):
             raise HTTPException(status_code=422, detail=f"Opção inválida em '{rotulo}'.")
         return valor
+    if tipo == "cassetes":
+        try:
+            return normalizar_cassetes(valor)
+        except ValueError as erro:
+            raise HTTPException(status_code=422, detail=f"{rotulo}: {erro}")
     raise HTTPException(status_code=422, detail=f"Tipo de campo desconhecido em '{rotulo}'.")
 
 
@@ -158,6 +164,14 @@ def _exigir_obrigatorios(campos: List[Dict[str, Any]], dados: Dict[str, Any]) ->
     faltando = campos_faltando(campos, dados)
     if faltando:
         raise HTTPException(status_code=422, detail=f"Preencha os campos obrigatórios: {', '.join(faltando)}.")
+
+
+def _exigir_cassetes(campos: List[Dict[str, Any]], dados: Dict[str, Any], amostras: List[Dict[str, Any]]) -> None:
+    """422 se o campo de cassetes viola as regras de sequência, fragmentos ou amostras."""
+    if any(c["tipo"] == "cassetes" for c in campos):
+        erros = validar_dados_macroscopia(amostras, dados, concluindo=True)
+        if erros:
+            raise HTTPException(status_code=422, detail="Cassetes: " + "; ".join(erros))
 
 
 async def obter_fase(
@@ -225,6 +239,7 @@ async def salvar_fase(
     dados = _mesclar(campos, anteriores, enviados, perfil)
     if editando_concluida:
         _exigir_obrigatorios(campos, dados)  # uma fase concluída não pode ficar incompleta
+        _exigir_cassetes(campos, dados, await provider.listar_amostras(solicitacao_id))
     agora = _agora()
     try:
         await provider.salvar_fase({
@@ -266,6 +281,7 @@ async def concluir_fase(
     anteriores = registro["dados"] if registro else {}
     dados = _mesclar(campos, anteriores, enviados, perfil)
     _exigir_obrigatorios(campos, dados)
+    _exigir_cassetes(campos, dados, await provider.listar_amostras(solicitacao_id))
 
     # Veio por encaminhamento (ex.: IHQ pedida na Microscopia)? Volta à fase de origem.
     desvio = await _esta_em_desvio(provider, solicitacao)

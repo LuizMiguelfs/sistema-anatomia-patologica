@@ -20,8 +20,7 @@ router = APIRouter(
 )
 
 NumeroAghu = Union[int, str]
-ValorCampo = Union[bool, int, str, None]
-
+ValorCampo = Union[bool, int, str, List[Dict[str, Any]], None]
 
 class FormularioIn(BaseModel):
     """Valores do formulário da fase (nome do campo -> valor)."""

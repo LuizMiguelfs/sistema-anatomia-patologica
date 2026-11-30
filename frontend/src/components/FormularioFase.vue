@@ -2,11 +2,11 @@
   Formulário de uma fase para uma solicitação (MVP).
 
   Props: `show`, `etapa`, `solicitacaoId`. Eventos: `close` e `alterado` (salvou ou concluiu).
-  - Salvar: grava sem exigir obrigatórios.
-  - Concluído: confere os obrigatórios (mostra os que faltam), pede confirmação e envia a
+- Salvar: grava sem exigir obrigatórios.
+- Concluído: confere os obrigatórios (mostra os que faltam), pede confirmação e envia a
     solicitação para a próxima fase.
-  - Quem não é o perfil responsável vê tudo em modo somente leitura.
-  - Embaixo, a linha do tempo da solicitação (LinhaDoTempo.vue).
+- Quem não é o perfil responsável vê tudo em modo somente leitura.
+- Embaixo, a linha do tempo da solicitação (LinhaDoTempo.vue).
   Os campos vêm do backend (src/helpers/formularios_fase.py).
 -->
 <template>
@@ -54,14 +54,22 @@
         <div
           v-for="campo in form.campos"
           :key="campo.nome"
-          :class="campo.tipo === 'texto_longo' ? 'md:col-span-2' : ''"
+          :class="['texto_longo', 'cassetes'].includes(campo.tipo) ? 'md:col-span-2' : ''"
         >
           <label :for="`campo-${campo.nome}`" class="mb-1 block font-medium text-gray-700">
             {{ campo.rotulo }}<span v-if="campo.obrigatorio" class="text-red-600"> *</span>
           </label>
 
+          <ListaCassetes
+            v-if="campo.tipo === 'cassetes'"
+            :model-value="cassetesDe(campo.nome)"
+            :amostras="form.solicitacao.amostras"
+            :disabled="!campo.editavel"
+            @update:model-value="definirCassetes(campo.nome, $event)"
+            @gerar-laudo="gerarLaudo"
+          />
           <textarea
-            v-if="campo.tipo === 'texto_longo'"
+            v-else-if="campo.tipo === 'texto_longo'"
             :id="`campo-${campo.nome}`"
             :value="textoDe(campo.nome)"
             @input="atualizar(campo.nome, $event)"
@@ -144,6 +152,8 @@ import type { PropType } from 'vue';
 import Button from './Button.vue';
 import Modal from './Modal.vue';
 import LinhaDoTempo from './LinhaDoTempo.vue';
+import ListaCassetes from './ListaCassetes.vue';
+import type { Cassete } from '../services/cassetes';
 import type { FormularioFase, ValorCampo } from '../services/fases';
 import {
   camposFaltando, concluirFormulario, dadosParaEnvio, obterFormulario, rotuloAmostra, salvarFormulario,
@@ -199,6 +209,19 @@ function destaque(rotulo: string): string {
   return faltando.value.includes(rotulo) ? 'border-amber-500 ring-1 ring-amber-400' : 'border-gray-300';
 }
 
+function cassetesDe(nome: string): Cassete[] {
+  const v = dados.value[nome];
+  return Array.isArray(v) ? v : [];
+}
+
+function definirCassetes(nome: string, lista: Cassete[]): void {
+  dados.value[nome] = lista;
+}
+
+function gerarLaudo(texto: string): void {
+  if ('laudo_macroscopico' in dados.value) dados.value.laudo_macroscopico = texto;
+}
+
 /** Carrega o formulário da solicitação. */
 async function carregar(): Promise<void> {
   if (!props.solicitacaoId) return;
@@ -248,7 +271,7 @@ function pedirConclusao(): void {
   if (!form.value) return;
   aviso.value = '';
   erro.value = '';
-  faltando.value = camposFaltando(form.value.campos, dados.value);
+  faltando.value = camposFaltando(form.value.campos, dados.value, form.value.solicitacao.amostras);
   if (!faltando.value.length) confirmando.value = true;
 }
 
