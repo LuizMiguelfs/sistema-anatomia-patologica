@@ -217,6 +217,7 @@ def test_so_retirada_e_formulario_avancam_a_etapa():
         ("POST", "/api/solicitacoes/{solicitacao_id}/encaminhar"),  # desvio com motivo; volta por "retornar"
         ("POST", "/api/solicitacoes/{solicitacao_id}/retornar"),
         ("POST", "/api/solicitacoes/{solicitacao_id}/sincronizar-aghu"),  # só dados cadastrais
+        ("PUT", "/api/fases/{etapa}/solicitacoes/{solicitacao_id}/responsavel"),
         ("PUT", "/api/fases/{etapa}/solicitacoes/{solicitacao_id}"),  # rascunho, não avança
         ("POST", "/api/fases/{etapa}/solicitacoes/{solicitacao_id}/concluir"),  # exige obrigatórios
     }

@@ -139,6 +139,7 @@ export interface PreviaAghu {
 
 /** Amostra da solicitação aberta no SAP, com rótulo interno (`HP-0001/26-A2`). */
 export interface SolicitacaoAberta {
+  cassetes?: { identificacao: string; descricao: string }[];
   id: number;
   identificador_interno: string;
   tipo_exame: string;

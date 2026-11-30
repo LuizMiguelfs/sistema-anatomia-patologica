@@ -125,9 +125,9 @@ class AtribuicaoIn(BaseModel):
     login: str = Field(min_length=1, max_length=128)
 
 
-@router.put("/MACROSCOPIA/solicitacoes/{solicitacao_id}/responsavel", status_code=204)
-async def atribuir_macro(solicitacao_id: int, corpo: AtribuicaoIn, request: Request,
+@router.put("/{etapa}/solicitacoes/{solicitacao_id}/responsavel", status_code=204)
+async def atribuir_responsavel(etapa: str, solicitacao_id: int, corpo: AtribuicaoIn, request: Request,
                         usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
                         provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider)) -> None:
-    """Atribui o exame a um residente ativo."""
-    await fase_controller.atribuir_macro(solicitacao_id, corpo.login, usuario, _ip(request), provider)
+    """Registra quem está com o exame na fase atual."""
+    await fase_controller.atribuir_responsavel(etapa, solicitacao_id, corpo.login, usuario, _ip(request), provider)

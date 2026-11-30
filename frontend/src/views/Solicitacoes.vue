@@ -131,6 +131,9 @@
       <ul class="mb-4 text-sm">
         <li v-for="a in amostras" :key="a.amostra_aghu">{{ a.identificador }} · AGHU {{ a.id_aghu }} · {{ a.descricao || 'Sem descrição' }}</li>
       </ul>
+      <ul v-if="cassetes.length" class="mb-4 text-sm" aria-label="Cassetes da macroscopia">
+        <li v-for="(c, i) in cassetes" :key="i">Cassete {{ c.identificacao || 'sem identificação' }} · {{ c.descricao }}</li>
+      </ul>
       <LinhaDoTempo v-if="historicoId" :solicitacao-id="historicoId" />
     </Modal>
     <!-- Abrir solicitação do AGHU (Recepção) -->
@@ -312,14 +315,19 @@ const processando = ref(false);
 const credencial = reactive({ username: '', password: '' });
 const historicoId = ref<number | null>(null);
 const amostras = ref<SolicitacaoAberta['amostras']>([]);
+const cassetes = ref<NonNullable<SolicitacaoAberta['cassetes']>>([]);
 const erroMaterial = ref('');
 async function abrirHistorico(id: number): Promise<void> {
   historicoId.value = id;
   amostras.value = [];
+  cassetes.value = [];
   erroMaterial.value = '';
   try {
     const { data } = await api.get<SolicitacaoAberta>(`/api/solicitacoes/${id}`);
-    if (historicoId.value === id) amostras.value = data.amostras;
+    if (historicoId.value === id) {
+      amostras.value = data.amostras;
+      cassetes.value = data.cassetes || [];
+    }
   } catch (e) { if (historicoId.value === id) erroMaterial.value = mensagemErro(e); }
 }
 const arquivoAberto = ref<number | null>(null);

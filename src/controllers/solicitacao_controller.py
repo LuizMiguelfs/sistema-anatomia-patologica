@@ -341,7 +341,9 @@ async def obter_solicitacao(solicitacao_id: int, usuario: Dict[str, Any], provid
         fase = FASES_POR_ETAPA.get(etapa)
         tem_saida = em_desvio or bool(await provider.destinos(solicitacao["tipo_exame"], etapa, "AVANCO"))
         pode_concluir = bool(fase and perfil in fase["concluir"] and not arquivado and tem_saida)
+    macro = await provider.buscar_fase(solicitacao_id, "MACROSCOPIA")
     return {
+        "cassetes": (macro["dados"].get("cassetes") or []) if macro else [],
         **solicitacao,
         "amostras": identificar_amostras(solicitacao, amostras),
         "acoes": {

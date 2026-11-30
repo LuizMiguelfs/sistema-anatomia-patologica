@@ -131,7 +131,7 @@ async def desfazer_retirada(
     agora = _agora()
     login = _login(usuario)
     try:
-        await provider.desfazer_retirada(solicitacao_id, status, agora)
+        await provider.desfazer_retirada(solicitacao_id, status, agora, login)
         await provider.inserir_movimentacao({
             "solicitacao_id": solicitacao_id, "tipo": "DESFAZER_RETIRADA", "etapa_origem": etapa,
             "etapa_destino": "RECEPCAO", "motivo": None, "usuario": login, "agora": agora,
