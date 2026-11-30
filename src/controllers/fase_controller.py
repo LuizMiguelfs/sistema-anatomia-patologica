@@ -321,20 +321,23 @@ async def concluir_fase(
         raise
     return await obter_fase(fase["etapa"], solicitacao_id, usuario, provider)
 
-async def atribuir_macro(solicitacao_id: int, login: str, usuario: Dict[str, Any], ip: Optional[str],
+async def atribuir_responsavel(etapa: str, solicitacao_id: int, login: str, usuario: Dict[str, Any], ip: Optional[str],
                         provider: SolicitacaoProviderInterface) -> None:
-    """Registra a transferência de responsabilidade entre residentes na macroscopia."""
-    if _perfil(usuario) not in FASES_POR_ETAPA["MACROSCOPIA"]["salvar"]:
-        raise HTTPException(403, "Somente residentes podem atribuir o exame na macroscopia.")
-    exame = await _solicitacao_ou_404(provider, solicitacao_id)
+    """Na macro, permite transferir a outro residente. Nas demais fases, o profissional confirma a própria posse."""
+    fase = _fase_ou_404(etapa)
+    etapa = fase["etapa"]
+    perfil = _perfil(usuario)
     login = login.strip().lower()
+    if perfil not in fase["salvar"] or (etapa != "MACROSCOPIA" and login != _login(usuario)):
+        raise HTTPException(403, "Seu perfil não pode confirmar esta atribuição na fase.")
+    exame = await _solicitacao_ou_404(provider, solicitacao_id)
     try:
-        if not await provider.atribuir_macro(solicitacao_id, login, exame.get("responsavel")):
-            raise HTTPException(409, "Confira o login do residente ativo e atualize a fila de macroscopia.")
-        await _gravar(provider, usuario=usuario, ip=ip, acao="ATRIBUIR_MACRO", solicitacao_id=solicitacao_id,
+        if not await provider.atribuir_responsavel(solicitacao_id, login, exame.get("responsavel"), etapa, perfil):
+            raise HTTPException(409, "Confira o login do profissional ativo e atualize a fila da fase.")
+        await _gravar(provider, usuario=usuario, ip=ip, acao="ATRIBUIR_MACRO" if etapa == "MACROSCOPIA" else "ASSUMIR_EXAME", solicitacao_id=solicitacao_id,
                       anteriores={"responsavel": exame.get("responsavel")}, novos={"responsavel": login})
         await provider.inserir_movimentacao({
-            "solicitacao_id": solicitacao_id, "tipo": "ATRIBUICAO", "etapa_origem": "MACROSCOPIA",
+            "solicitacao_id": solicitacao_id, "tipo": "ATRIBUICAO", "etapa_origem": etapa,
             "etapa_destino": None, "motivo": f"Responsável: {login}", "usuario": _login(usuario), "agora": _agora(),
         })
         await provider.commit()

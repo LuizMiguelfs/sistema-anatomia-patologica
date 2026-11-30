@@ -371,3 +371,18 @@ def test_ocorrencia_de_exame_aberto(api, decisao):
         itens = client.get("/api/solicitacoes", params={"situacao": "TODAS", "busca": "101"}, headers=LAB).json()["items"]
         assert itens[0]["status"] == decisao
         assert client.post("/api/solicitacoes", headers=REC, json={"solicitacao_aghu": "101"}).status_code == 409
+
+
+def test_posse_confirmada_na_fase(api):
+    """A retirada identifica o portador, que pode passar o exame ao profissional da fase."""
+    client, _, ids = api
+    exame_id = ids["102"]
+    consulta = {"situacao": "TODAS", "busca": "102"}
+    assert client.get("/api/solicitacoes", params=consulta, headers=LAB).json()["items"][0]["responsavel"] == "ana.recepcao"
+    credencial = {"username": "ana.recepcao", "password": "admin"}
+    assert client.post(f"/api/solicitacoes/{exame_id}/retirar", headers=LAB, json=credencial).is_success
+    url = f"/api/fases/CONGELACAO/solicitacoes/{exame_id}/responsavel"
+    assert client.put(url, headers=RES, json={"login": "dora.pat"}).status_code == 403
+    assert client.put(url, headers=RES, json={"login": "caio.res"}).is_success
+    exame = client.get("/api/solicitacoes", params=consulta, headers=LAB).json()["items"][0]
+    assert exame["responsavel"] == "caio.res" and exame["retirado_por"] == "ana.recepcao"

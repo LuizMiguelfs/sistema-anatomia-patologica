@@ -79,10 +79,10 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
         """Executa um template de escrita (sem commit)."""
         await self.session.execute(text(get_sql_query(sql_file)), params)
 
-    async def atribuir_macro(self, solicitacao_id: int, login: str, anterior: Optional[str]) -> bool:
+    async def atribuir_responsavel(self, solicitacao_id: int, login: str, anterior: Optional[str], etapa: str, perfil: str) -> bool:
         """Confirma etapa, atribuição anterior e elegibilidade na mesma escrita."""
-        result = await self.session.execute(text(get_sql_query("solicitacao/atribuir_macro.sql")), {
-            "solicitacao_id": solicitacao_id, "login": login, "anterior": anterior,
+        result = await self.session.execute(text(get_sql_query("solicitacao/atribuir_responsavel.sql")), {
+            "solicitacao_id": solicitacao_id, "login": login, "anterior": anterior, "etapa": etapa, "perfil": perfil,
         })
         return result.rowcount == 1
 
@@ -262,10 +262,10 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
         if resultado.rowcount != 1:
             raise ConflitoDeMovimentacao("retirada não confirmada")
 
-    async def desfazer_retirada(self, solicitacao_id: int, status: str, agora: str) -> None:
+    async def desfazer_retirada(self, solicitacao_id: int, status: str, agora: str, usuario: str) -> None:
         """Executa `solicitacao/desfazer_retirada.sql`."""
         resultado = await self.session.execute(text(get_sql_query("solicitacao/desfazer_retirada.sql")), {
-            "solicitacao_id": solicitacao_id, "status": status, "agora": agora,
+            "solicitacao_id": solicitacao_id, "status": status, "agora": agora, "usuario": usuario,
         })
         if resultado.rowcount != 1:
             raise ConflitoDeMovimentacao("retirada não reversível")

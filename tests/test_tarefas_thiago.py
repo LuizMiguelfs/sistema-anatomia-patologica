@@ -214,7 +214,7 @@ def test_t04_sql_nao_desfaz_apos_inicio_da_fase(cenario):
             (sid, 'MACROSCOPIA', '{}', 'RASCUNHO', 'caio.res', datetime.now(timezone.utc).isoformat()),
         )
         resposta = con.execute(sql, {
-            'solicitacao_id': sid, 'status': 'EM_ANDAMENTO',
+            'solicitacao_id': sid, 'status': 'EM_ANDAMENTO', 'usuario': 'ana.recepcao',
             'agora': datetime.now(timezone.utc).isoformat(),
         })
         assert resposta.rowcount == 0

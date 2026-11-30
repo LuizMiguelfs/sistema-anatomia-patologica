@@ -91,6 +91,7 @@ class SolicitacaoDetalhe(SolicitacaoResumo):
     ultima_sincronizacao_aghu: Optional[str] = None
     criado_por: str
     amostras: List[AmostraSolicitacao]
+    cassetes: List[Dict[str, Any]] = Field(default_factory=list)
     acoes: AcoesSolicitacao
 
 

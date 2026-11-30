@@ -26,6 +26,7 @@ export const ACOES_FIXAS: ReadonlyArray<{ categoria: string; valor: string; rotu
   { categoria: 'NEGOCIO_CLINICO', valor: 'OCORRENCIA_REAPRESENTADA', rotulo: 'Material reapresentado' },
   { categoria: 'NEGOCIO_CLINICO', valor: 'OCORRENCIA_DEVOLVIDA', rotulo: 'Devolução ao setor de origem' },
   { categoria: 'NEGOCIO_CLINICO', valor: 'OCORRENCIA_CANCELADA', rotulo: 'Solicitação cancelada' },
+  { categoria: 'NEGOCIO_CLINICO', valor: 'ASSUMIR_EXAME', rotulo: 'Responsabilidade pelo exame confirmada' },
   { categoria: 'NEGOCIO_CLINICO', valor: 'ATRIBUIR_MACRO', rotulo: 'Atribuição na macroscopia' },
   { categoria: 'NEGOCIO_CLINICO', valor: 'MARCAR_RETIRADO', rotulo: 'Marcada como retirada' },
   { categoria: 'NEGOCIO_CLINICO', valor: 'DESFAZER_RETIRADA', rotulo: 'Retirada desfeita' },
