@@ -38,6 +38,7 @@ class SolicitacaoExame(Base):
     status = Column(String(30), nullable=False)
     urgente = Column(Boolean, nullable=False, server_default=expression.false())  # CO é sempre urgente
     retirado_em = Column(String(40))  # UTC; material retirado da recepção (encerra a etapa RECEPCAO)
+    responsavel = Column(String(128))
     retirado_por = Column(String(100))
     criado_por = Column(String(100), nullable=False)
     criado_em = Column(String(40), nullable=False)

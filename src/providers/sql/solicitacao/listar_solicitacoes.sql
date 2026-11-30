@@ -1,13 +1,13 @@
 -- Solicitações de Exames: "Não retirados" (urgentes no topo, recebimento mais antigo primeiro)
 -- e "Retirados" (retirada mais recente primeiro). Nome e prontuário saem cifrados.
 SELECT c.id, c.identificador_interno, c.solicitacao_aghu, c.paciente_nome, c.prontuario_aghu,
-       c.tipo_exame, c.etapa_atual, c.status, c.urgente, c.criado_em, c.atualizado_em, c.retirado_em, c.retirado_por,
+       c.responsavel, c.tipo_exame, c.etapa_atual, c.status, c.urgente, c.criado_em, c.atualizado_em, c.retirado_em, c.retirado_por,
        (SELECT COUNT(*) FROM solicitacao_amostras a WHERE a.solicitacao_id = c.id) AS qtd_amostras,
        (SELECT GROUP_CONCAT(COALESCE(a.descricao, 'Amostra ' || a.amostra_aghu), '; ')
           FROM solicitacao_amostras a WHERE a.solicitacao_id = c.id) AS descricao_amostras
   FROM solicitacoes_exame c
  WHERE c.ativo = 1
-   AND (   (:situacao = 'NAO_RETIRADO' AND c.retirado_em IS NULL AND c.etapa_atual = 'RECEPCAO' AND c.status <> 'ARQUIVADO')
+   AND (:situacao = 'TODAS' OR (:situacao = 'NAO_RETIRADO' AND c.retirado_em IS NULL AND c.etapa_atual = 'RECEPCAO' AND c.status <> 'ARQUIVADO')
         OR (:situacao = 'RETIRADO' AND c.retirado_em IS NOT NULL AND c.status <> 'ARQUIVADO')
         OR (:situacao = 'ARQUIVADO' AND c.status = 'ARQUIVADO'))
    AND (:tipo_exame IS NULL OR c.tipo_exame = :tipo_exame)

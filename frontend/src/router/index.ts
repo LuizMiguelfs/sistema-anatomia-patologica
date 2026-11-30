@@ -20,6 +20,7 @@ const router = createRouter({
     // Solicitações de Exames (MVP)
     { path: '/solicitacoes', redirect: '/solicitacoes/nao-retirados' },
     { path: '/solicitacoes/nao-retirados', name: 'Solicitações de Exames · Não retirados', component: Solicitacoes, meta: { requiresAuth: true, situacao: 'NAO_RETIRADO' } },
+    { path: '/solicitacoes/localizar', name: 'Localizar exame e material', component: Solicitacoes, meta: { requiresAuth: true, situacao: 'TODAS' } },
     { path: '/solicitacoes/retirados', name: 'Solicitações de Exames · Retirados', component: Solicitacoes, meta: { requiresAuth: true, situacao: 'RETIRADO' } },
     { path: '/solicitacoes/arquivados', name: 'Solicitações de Exames · Arquivados', component: Solicitacoes, meta: { requiresAuth: true, situacao: 'ARQUIVADO' } },
     { path: '/revisoes', name: 'Revisão e liberação', component: Revisoes, meta: { requiresAuth: true } },

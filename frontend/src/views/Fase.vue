@@ -23,6 +23,7 @@
         placeholder="Prontuário, código AGHU ou código interno"
         @keyup.enter="carregar"
       />
+      <input v-if="etapa === 'MACROSCOPIA'" v-model.trim="filtros.responsavel" aria-label="Filtrar por responsável" placeholder="Login do responsável" class="rounded border p-2 text-sm md:col-span-4" @keyup.enter="carregar" />
       <select v-model="filtros.tipo_exame" class="rounded border p-2 text-sm md:col-span-4" aria-label="Tipo de exame">
         <option value="">Todos os tipos de exame</option>
         <option v-for="t in TIPOS_EXAME" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
@@ -80,6 +81,13 @@
               <template v-else>concluída em {{ formatarDataHora(item.concluido_em) }}</template>
             </td>
             <td class="px-3 py-3 text-right">
+              <template v-if="etapa === 'MACROSCOPIA' && item.pendente">
+                <p>{{ item.responsavel || 'Sem responsável atribuído' }}</p>
+                <form v-if="auth.role === 'RESIDENTE'" class="my-2 flex gap-2" @submit.prevent="atribuir(item.id)">
+                  <input v-model.trim="destinos[item.id]" required aria-label="Login do residente" placeholder="Login do residente" class="rounded border px-2" />
+                  <button class="text-paper-primary">Atribuir</button>
+                </form>
+              </template>
               <Button variant="primary" @click="abrir(item.id)">Abrir</Button>
             </td>
           </tr>
@@ -104,12 +112,24 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import api from '../services/api';
+import { useAuthStore } from '../stores/auth';
 import Button from '../components/Button.vue';
 import FormularioFase from '../components/FormularioFase.vue';
 import type { DefinicaoFase, ItemFila } from '../services/fases';
 import { listarFases, listarFila } from '../services/fases';
 import { TIPOS_EXAME, formatarDataHora, mensagemErro } from '../services/solicitacoes';
 import { rotuloPerfil } from '../services/usuarios';
+
+const auth = useAuthStore();
+const destinos = reactive<Record<number, string>>({});
+async function atribuir(id: number): Promise<void> {
+  try {
+    await api.put(`/api/fases/MACROSCOPIA/solicitacoes/${id}/responsavel`, { login: destinos[id] });
+    destinos[id] = '';
+    await carregar();
+  } catch (e) { erro.value = mensagemErro(e); }
+}
 
 const route = useRoute();
 const etapa = computed(() => String(route.meta.etapa || ''));
@@ -119,7 +139,7 @@ const definicao = computed(() => definicoes.value.find((d) => d.etapa === etapa.
 const quemEdita = computed(() => (definicao.value?.salvar ?? []).map(rotuloPerfil).join(', '));
 const quemConclui = computed(() => (definicao.value?.concluir ?? []).map(rotuloPerfil).join(', '));
 
-const filtros = reactive({ busca: '', tipo_exame: '' });
+const filtros = reactive({ busca: '', tipo_exame: '', responsavel: '' });
 const itens = ref<ItemFila[]>([]);
 const carregando = ref(false);
 const erro = ref('');
@@ -148,7 +168,7 @@ function abrir(id: number): void {
 
 watch(etapa, () => {
   solicitacaoAberta.value = null;
-  Object.assign(filtros, { busca: '', tipo_exame: '' });
+  Object.assign(filtros, { busca: '', tipo_exame: '', responsavel: '' });
   carregar();
 }, { immediate: true });
 </script>

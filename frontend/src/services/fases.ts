@@ -50,6 +50,7 @@ export interface ItemFila {
   concluido_em: string | null;
   concluido_por: string | null;
   editavel_ate: string | null;
+  responsavel?: string | null;
   qtd_amostras: number;
   descricao_amostras: string | null;
 }
@@ -169,7 +170,6 @@ export function dadosParaEnvio(campos: CampoFormulario[], dados: Record<string, 
     }
   });
   return saida;
-}
 }
 
 /**

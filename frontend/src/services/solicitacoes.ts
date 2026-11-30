@@ -5,7 +5,7 @@
  */
 import api from './api';
 
-export type SituacaoRetirada = 'NAO_RETIRADO' | 'RETIRADO' | 'ARQUIVADO';
+export type SituacaoRetirada = 'NAO_RETIRADO' | 'RETIRADO' | 'ARQUIVADO' | 'TODAS';
 export interface CredencialResponsavel { username: string; password: string; }
 
 /** Linha das listas de solicitações. */
@@ -23,6 +23,7 @@ export interface SolicitacaoExame {
   atualizado_em: string | null;
   retirado_em: string | null;
   retirado_por: string | null;
+  responsavel?: string | null;
   qtd_amostras: number;
   descricao_amostras: string | null;
 }

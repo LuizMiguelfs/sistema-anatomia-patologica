@@ -58,6 +58,7 @@ export function detalheDoEvento(evento: EventoHistorico): string | null {
     const codigo = campo(evento.dados_novos, 'identificador_interno');
     return codigo ? `Código interno ${codigo}` : null;
   }
+  if (acao === 'ATRIBUIR_MACRO') return campo(evento.dados_novos, 'responsavel');
   if (acao === 'DESFAZER_RETIRADA') {
     const origem = campo(evento.dados_anteriores, 'etapa_atual');
     return origem ? `Voltou de ${rotuloEtapa(origem)} para a Recepção` : 'Voltou para a Recepção';

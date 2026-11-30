@@ -292,3 +292,20 @@ def test_concluir_sem_obrigatorios_nao_avanca(api):
     detalhe = client.get(f"/api/solicitacoes/{sid}", headers=RES).json()
     assert detalhe["etapa_atual"] == "MACROSCOPIA"
     assert client.post(f"/api/solicitacoes/{sid}/concluir-etapa", headers=RES).status_code in (404, 405)
+
+def test_localizacao_e_atribuicao_macro(api):
+    """Os três códigos encontram o material, o retirante e o residente atribuído."""
+    client, _, ids = api
+    url = f"/api/fases/MACROSCOPIA/solicitacoes/{ids['101']}/responsavel"
+    assert client.put(url, json={"login": "caio.res"}, headers=RES).status_code == 409
+    credencial = {"username": "ana.recepcao", "password": "admin"}
+    assert client.post(f"/api/solicitacoes/{ids['101']}/retirar", json=credencial, headers=REC).is_success
+    assert client.put(url, json={"login": "caio.res"}, headers=LAB).status_code == 403
+    assert client.put(url, json={"login": "bia.lab"}, headers=RES).status_code == 409
+    assert client.put(url, json={"login": "caio.res"}, headers=RES).is_success
+    for codigo in ("101", "hp-0001/26", "11110001"):
+        item, = client.get("/api/solicitacoes", params={"situacao": "TODAS", "busca": codigo}, headers=LAB).json()["items"]
+        assert (item["responsavel"], item["retirado_por"]) == ("caio.res", "ana.recepcao")
+        assert item["etapa_atual"] == "MACROSCOPIA" and "Biópsia A" in item["descricao_amostras"]
+    for login, total in (("caio.res", 1), ("outro", 0)):
+        assert client.get("/api/fases/MACROSCOPIA/fila", params={"responsavel": login}, headers=LAB).json()["total"] == total

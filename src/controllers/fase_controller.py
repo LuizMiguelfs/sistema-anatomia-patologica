@@ -83,6 +83,7 @@ async def listar_fila(
     pagina = max(pagina, 1)
     limite = min(max(limite, 1), 100)
     limpos = normalizar_filtros_busca(filtros)
+    limpos["responsavel"] = (filtros.get("responsavel") or "").strip() or None
     desde = _limite_edicao().isoformat()
     itens = await provider.listar_fila(fase["etapa"], limpos, desde, limite, (pagina - 1) * limite)
     total = await provider.contar_fila(fase["etapa"], limpos, desde)
@@ -319,3 +320,24 @@ async def concluir_fase(
         logger.error("Falha em %s: %s", "CONCLUIR_FASE", erro.__class__.__name__)
         raise
     return await obter_fase(fase["etapa"], solicitacao_id, usuario, provider)
+
+async def atribuir_macro(solicitacao_id: int, login: str, usuario: Dict[str, Any], ip: Optional[str],
+                        provider: SolicitacaoProviderInterface) -> None:
+    """Registra a transferência de responsabilidade entre residentes na macroscopia."""
+    if _perfil(usuario) not in FASES_POR_ETAPA["MACROSCOPIA"]["salvar"]:
+        raise HTTPException(403, "Somente residentes podem atribuir o exame na macroscopia.")
+    exame = await _solicitacao_ou_404(provider, solicitacao_id)
+    login = login.strip().lower()
+    try:
+        if not await provider.atribuir_macro(solicitacao_id, login, exame.get("responsavel")):
+            raise HTTPException(409, "Confira o login do residente ativo e atualize a fila de macroscopia.")
+        await _gravar(provider, usuario=usuario, ip=ip, acao="ATRIBUIR_MACRO", solicitacao_id=solicitacao_id,
+                      anteriores={"responsavel": exame.get("responsavel")}, novos={"responsavel": login})
+        await provider.inserir_movimentacao({
+            "solicitacao_id": solicitacao_id, "tipo": "ATRIBUICAO", "etapa_origem": "MACROSCOPIA",
+            "etapa_destino": None, "motivo": f"Responsável: {login}", "usuario": _login(usuario), "agora": _agora(),
+        })
+        await provider.commit()
+    except Exception:
+        await provider.rollback()
+        raise

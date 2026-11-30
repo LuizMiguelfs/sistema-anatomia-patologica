@@ -24,11 +24,10 @@
     </nav>
 
 
-      <p class="text-sm text-gray-600">{{ descricaoAba }}</p>
-    <template v-else>
+
       <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-sm text-gray-600">{{ descricaoAba }}</p>
-        <Button v-if="ehRecepcao && situacao === 'NAO_RETIRADO'" variant="primary" @click="abrirModalAghu">
+        <Button v-if="auth.role === 'RECEPCAO' && situacao === 'NAO_RETIRADO'" variant="primary" @click="abrirModalAghu">
           Abrir solicitação do AGHU
         </Button>
       </div>
@@ -74,7 +73,8 @@
               <th class="px-3 py-2">Exame</th>
               <th class="px-3 py-2">Amostras</th>
               <th class="px-3 py-2">{{ situacao === 'RETIRADO' ? 'Retirado em' : situacao === 'ARQUIVADO' ? 'Arquivado em' : 'Recebido em' }}</th>
-              <th v-if="situacao === 'RETIRADO'" class="px-3 py-2">Fase atual</th>
+              <th v-if="situacao === 'TODAS'" class="px-3 py-2">Retirada / responsável atual</th>
+              <th v-if="situacao === 'RETIRADO' || situacao === 'TODAS'" class="px-3 py-2">Fase atual</th>
               <th v-if="estacaoAutenticada" class="px-3 py-2"></th>
             </tr>
           </thead>
@@ -104,10 +104,12 @@
                 {{ formatarDataHora(situacao === 'RETIRADO' ? s.retirado_em : situacao === 'ARQUIVADO' ? s.atualizado_em : s.criado_em) }}
                 <span v-if="situacao === 'RETIRADO' && s.retirado_por" class="block text-xs text-gray-500">por {{ s.retirado_por }}</span>
               </td>
-              <td v-if="situacao === 'RETIRADO'" class="px-3 py-3">{{ rotuloEtapa(s.etapa_atual) }}</td>
+              <td v-if="situacao === 'TODAS'" class="px-3 py-3">Retirado por {{ s.retirado_por || '—' }}<br>Responsável atual: {{ s.responsavel || 'Sem atribuição registrada' }}</td>
+              <td v-if="situacao === 'RETIRADO' || situacao === 'TODAS'" class="px-3 py-3">{{ rotuloEtapa(s.etapa_atual) }}</td>
               <td v-if="estacaoAutenticada" class="px-3 py-3 text-right">
                 <Button v-if="situacao === 'NAO_RETIRADO'" variant="primary" @click="pedirConfirmacao(s, 'retirar')">Confirmar retirada</Button>
                 <Button v-else-if="situacao === 'RETIRADO'" variant="default" @click="pedirConfirmacao(s, 'desfazer')">Desfazer</Button>
+                <Button v-else-if="situacao === 'TODAS'" variant="default" @click="abrirHistorico(s.id)">Material e histórico</Button>
                 <Button v-else variant="default" @click="abrirArquivo(s.id)">Histórico e laudos</Button>
               </td>
             </tr>
@@ -123,6 +125,14 @@
         </div>
       </div>
 
+    <Modal :show="historicoId !== null" @close="historicoId = null">
+      <template #header>Histórico do exame</template>
+      <p v-if="erroMaterial" role="alert">{{ erroMaterial }}</p>
+      <ul class="mb-4 text-sm">
+        <li v-for="a in amostras" :key="a.amostra_aghu">{{ a.identificador }} · AGHU {{ a.id_aghu }} · {{ a.descricao || 'Sem descrição' }}</li>
+      </ul>
+      <LinhaDoTempo v-if="historicoId" :solicitacao-id="historicoId" />
+    </Modal>
     <!-- Abrir solicitação do AGHU (Recepção) -->
     <Modal :show="modalAghu" largura="xl" @close="fecharModalAghu">
       <template #header>Abrir solicitação do AGHU</template>
@@ -261,7 +271,8 @@ import Modal from '../components/Modal.vue';
 import LinhaDoTempo from '../components/LinhaDoTempo.vue';
 import { consultarLaudos, type HistoricoLaudo } from '../services/laudos';
 import { useAuthStore } from '../stores/auth';
-import type { PreviaAghu, SituacaoRetirada, SolicitacaoExame } from '../services/solicitacoes';
+import api from '../services/api';
+import type { SolicitacaoAberta, PreviaAghu, SituacaoRetirada, SolicitacaoExame } from '../services/solicitacoes';
 import {
   TIPOS_EXAME, abrirSolicitacao, consultarSolicitacaoAghu, desfazerRetirada, formatarData, formatarDataHora,
   listarSolicitacoes, marcarRetirado, mensagemErro, podeAbrir, rotuloEtapa, textoPendencia,
@@ -269,6 +280,7 @@ import {
 
 const ABAS = [
   { rota: '/solicitacoes/nao-retirados', rotulo: 'Não retirados', situacao: 'NAO_RETIRADO' },
+  { rota: '/solicitacoes/localizar', rotulo: 'Localizar exame', situacao: 'TODAS' },
   { rota: '/solicitacoes/retirados', rotulo: 'Retirados', situacao: 'RETIRADO' },
   { rota: '/solicitacoes/arquivados', rotulo: 'Arquivados', situacao: 'ARQUIVADO' },
 ] as const;
@@ -280,7 +292,7 @@ const situacao = computed(() => String(route.meta.situacao || 'NAO_RETIRADO'));
 // A ação pode ser iniciada de qualquer estação autenticada; o backend reautentica o profissional Recepção.
 const estacaoAutenticada = computed(() => auth.isAuthenticated);
 const colunas = computed(() => 7 + (situacao.value === 'RETIRADO' ? 1 : 0) + (estacaoAutenticada.value ? 1 : 0));
-const descricaoAba = computed(() => situacao.value === 'RETIRADO'
+const descricaoAba = computed(() => situacao.value === 'TODAS' ? 'Localize o exame em qualquer etapa pelo código interno, número AGHU ou prontuário.' : situacao.value === 'RETIRADO'
   ? 'Solicitações cujo material já saiu da recepção, da retirada mais recente para a mais antiga.'
   : situacao.value === 'ARQUIVADO'
     ? 'Solicitações arquivadas, da mais recente para a mais antiga. O registro oficial do laudo permanece no AGHU.'
@@ -298,6 +310,18 @@ const totalPaginas = computed(() => Math.max(1, Math.ceil(total.value / LIMITE))
 const confirmacao = ref<{ item: SolicitacaoExame; acao: 'retirar' | 'desfazer' } | null>(null);
 const processando = ref(false);
 const credencial = reactive({ username: '', password: '' });
+const historicoId = ref<number | null>(null);
+const amostras = ref<SolicitacaoAberta['amostras']>([]);
+const erroMaterial = ref('');
+async function abrirHistorico(id: number): Promise<void> {
+  historicoId.value = id;
+  amostras.value = [];
+  erroMaterial.value = '';
+  try {
+    const { data } = await api.get<SolicitacaoAberta>(`/api/solicitacoes/${id}`);
+    if (historicoId.value === id) amostras.value = data.amostras;
+  } catch (e) { if (historicoId.value === id) erroMaterial.value = mensagemErro(e); }
+}
 const arquivoAberto = ref<number | null>(null);
 const arquivoDados = ref<HistoricoLaudo | null>(null);
 const carregandoArquivo = ref(false);

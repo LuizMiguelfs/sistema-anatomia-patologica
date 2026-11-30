@@ -22,7 +22,7 @@ from .solicitacao_controller import (
 
 logger = logging.getLogger("solicitacoes")
 
-SITUACOES = {"NAO_RETIRADO", "RETIRADO", "ARQUIVADO"}
+SITUACOES = {"NAO_RETIRADO", "RETIRADO", "ARQUIVADO", "TODAS"}
 _DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 

@@ -38,6 +38,7 @@ class SolicitacaoItem(BaseModel):
     atualizado_em: Optional[str] = None
     retirado_em: Optional[str] = None
     retirado_por: Optional[str] = None
+    responsavel: Optional[str] = None
     qtd_amostras: int
     descricao_amostras: Optional[str] = None
 

@@ -72,6 +72,13 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
         """Executa um template de escrita (sem commit)."""
         await self.session.execute(text(get_sql_query(sql_file)), params)
 
+    async def atribuir_macro(self, solicitacao_id: int, login: str, anterior: Optional[str]) -> bool:
+        """Confirma etapa, atribuição anterior e elegibilidade na mesma escrita."""
+        result = await self.session.execute(text(get_sql_query("solicitacao/atribuir_macro.sql")), {
+            "solicitacao_id": solicitacao_id, "login": login, "anterior": anterior,
+        })
+        return result.rowcount == 1
+
     # --- Transação ---------------------------------------------------------
     async def commit(self) -> None:
         """Confirma a transação da sessão."""
@@ -197,6 +204,7 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
         busca = filtros.get("busca")
         return {
             "tipo_exame": filtros.get("tipo_exame"),
+            "responsavel": filtros.get("responsavel"),
             "busca": busca,
             "busca_identificador": busca.upper() if busca else None,
             "busca_prontuario": SolicitacaoSqliteProvider._indice_prontuario(busca) if busca else None,

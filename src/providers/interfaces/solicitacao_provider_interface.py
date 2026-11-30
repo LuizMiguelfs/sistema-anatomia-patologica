@@ -23,6 +23,10 @@ class SolicitacaoProviderInterface(ABC):
 
     session: AsyncSession
 
+    async def atribuir_macro(self, solicitacao_id: int, login: str, anterior: Optional[str]) -> bool:
+        """Atribui a um residente ativo se a fase e a atribuição ainda conferem."""
+        raise NotImplementedError
+
     @abstractmethod
     async def commit(self) -> None:
         """Confirma a transação."""
