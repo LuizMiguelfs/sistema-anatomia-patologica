@@ -141,7 +141,7 @@ def test_indicadores_contam_so_o_que_o_fluxo_registra(api):
     (que o SAP ainda não registra) fica "Não medido" em vez de zero."""
     client, ids = api
     sid = ids["101"]  # HP
-    assert client.post(f"/api/solicitacoes/{sid}/retirar", headers=REC).status_code == 200
+    assert client.post(f"/api/solicitacoes/{sid}/retirar", json={"username": "ana.recepcao", "password": "admin"}, headers=REC).status_code == 200
     macro = {
         "descricao_macroscopica": "x",
         "cassetes": [{"identificacao": "A1", "descricao": "Fragmento", "fragmentos": 1, "fragmentos_varios": False}],
@@ -174,5 +174,5 @@ def test_indicadores_contam_so_o_que_o_fluxo_registra(api):
 
     # O que o fluxo não registra continua "Não medido" (null), nunca zero.
     gerencial = dados["gerencial"]
-    assert all(valor is None for valor in gerencial.values()), gerencial
-    assert "Não mensurado" in dados["criterios"]["total_inconsistencias"]
+    assert gerencial["total_inconsistencias"] == gerencial["total_rejeicoes"] == 0
+    assert gerencial["total_erros_transcricao"] is None

@@ -65,6 +65,15 @@ class FakeProvider:
     async def commit(self): self.commits += 1
     async def rollback(self): self.rollbacks += 1
 
+    async def reservar_escrita(self):
+        pass
+
+    async def ocorrencias(self, numero):
+        return []
+
+    async def vincular_ocorrencias(self, numero, solicitacao_id):
+        pass
+
     async def buscar_por_solicitacao(self, numero):
         return next((c for c in self.solicitacoes.values() if c["solicitacao_aghu"] == numero), None)
 

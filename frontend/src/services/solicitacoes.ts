@@ -64,6 +64,8 @@ export const ETAPAS: Readonly<Record<string, string>> = {
   REVISAO: 'Revisão de Lâmina',
   REDE_EXTERNA: 'Rede externa',
   ARQUIVO: 'Arquivada',
+  DEVOLVIDA: 'Devolvida ao setor de origem',
+  CANCELADA: 'Cancelada',
   AGUARDANDO_LIBERACAO: 'Aguardando liberação do laudo',
 };
 

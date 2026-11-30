@@ -10,7 +10,7 @@ SELECT c.id, c.identificador_interno, c.solicitacao_aghu, c.paciente_nome, c.pro
           FROM solicitacao_amostras a WHERE a.solicitacao_id = c.id) AS descricao_amostras
   FROM solicitacoes_exame c
   LEFT JOIN solicitacao_fases f ON f.solicitacao_id = c.id AND f.etapa = :etapa
- WHERE c.ativo = 1
+ WHERE c.ativo = 1 AND c.status NOT IN ('CANCELADA','DEVOLVIDA')
    AND (   (c.etapa_atual = :etapa AND c.status <> 'ARQUIVADO')
         OR (f.situacao = 'CONCLUIDA' AND f.concluido_em >= :concluidas_desde AND c.etapa_atual <> :etapa))
    AND (:responsavel IS NULL OR c.responsavel = :responsavel COLLATE NOCASE)

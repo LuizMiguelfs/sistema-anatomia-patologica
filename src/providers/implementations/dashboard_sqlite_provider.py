@@ -16,7 +16,7 @@ from .solicitacao_sqlite_provider import get_sql_query
 
 CRITERIOS: dict[str, str] = {
     "total_solicitacoes": "Todas as solicitações ativas do SAP desde o início do registro (sem filtro de período).",
-    "solicitacoes_pendentes": "Solicitações ativas do SAP cujo status não é ARQUIVADO, independentemente de etapa ou idade.",
+    "solicitacoes_pendentes": "Solicitações ativas do SAP em andamento, independentemente de etapa ou idade.",
     "solicitacoes_atrasadas": (
         "Solicitações não arquivadas em que o tempo corrido desde a entrada no SAP (recebida no AGHU) "
         "supera o prazo em horas configurado para o tipo de exame. "
@@ -35,11 +35,8 @@ CRITERIOS: dict[str, str] = {
     ),
     "percentual_automacao": "Não mensurado: é preciso instrumentar campos recuperados do AGHU e total de campos elegíveis.",
     "percentual_rastreabilidade": "Não mensurado: requer conjunto mínimo aprovado de eventos rastreáveis por material.",
-    "total_inconsistencias": (
-        "Não mensurado: o SAP ainda não tem onde registrar inconformidades (RN-06); a devolução da solicitação "
-        "é feita no AGHU. Mostrar zero aqui daria a falsa ideia de que não há inconformidades."
-    ),
-    "total_rejeicoes": "Não mensurado: é necessário evento estruturado de rejeição de material.",
+    "total_inconsistencias": "Não conformidades abertas na triagem ou em solicitações em andamento.",
+    "total_rejeicoes": "Recusas de material antes do aceite, inclusive quando houve reapresentação posterior.",
     "total_erros_transcricao": "Não mensurado: é necessário registrar divergências de transcrição confirmadas.",
     "filas": (
         "Retrato das filas agora: não retiradas (Recepção), pendentes e urgentes de cada fase, com a mesma "
@@ -63,7 +60,7 @@ class DashboardSqliteProvider(DashboardProviderInterface):
         aguardando_complementacao = (
             await self.session.execute(text(get_sql_query("solicitacao/dashboard_encaminhadas.sql")))
         ).scalar_one()
-        ativos = [r for r in rows if r["status"] != "ARQUIVADO"]
+        ativos = [r for r in rows if r["status"] not in {"ARQUIVADO", "DEVOLVIDA", "CANCELADA"}]
         com_prazo = [r for r in ativos if r["tipo_exame"] in self.prazos]
         atrasados: int | None = None
         if len(com_prazo) == len(ativos):
@@ -82,6 +79,9 @@ class DashboardSqliteProvider(DashboardProviderInterface):
                 if duracao_horas > self.prazos[solicitacao["tipo_exame"]]:
                     atrasados += 1
 
+        ocorrencias = (await self.session.execute(
+            text(get_sql_query("solicitacao/dashboard_ocorrencias.sql"))
+        )).mappings().one()
         filas = await self._retrato_filas()
         return DashboardResumoResponse(
             origem_dados=OrigemDados.BANCO_DADOS,
@@ -90,8 +90,7 @@ class DashboardSqliteProvider(DashboardProviderInterface):
                 total_solicitacoes=len(rows), solicitacoes_pendentes=len(ativos),
                 solicitacoes_atrasadas=atrasados, aguardando_complementacao=aguardando_complementacao,
             ),
-            # Nada aqui é medido ainda: o fluxo não registra liberação de laudo, rejeição nem inconformidade.
-            gerencial=IndicadoresGerenciais(),
+            gerencial=IndicadoresGerenciais(**ocorrencias),
             criterios=CRITERIOS,
             prazos_horas_por_tipo=self.prazos,
             prazo_cobertura_solicitacoes=len(com_prazo),

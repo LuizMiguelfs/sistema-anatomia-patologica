@@ -6,7 +6,7 @@
 SELECT COUNT(*) AS total
   FROM solicitacoes_exame c
  WHERE c.ativo = 1
-   AND c.status <> 'ARQUIVADO'
+   AND c.status NOT IN ('ARQUIVADO','CANCELADA','DEVOLVIDA')
    AND (SELECT m.tipo || '|' || COALESCE(m.etapa_destino, '')
           FROM solicitacao_movimentacoes m
          WHERE m.solicitacao_id = c.id

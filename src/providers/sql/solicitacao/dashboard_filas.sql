@@ -17,5 +17,5 @@ SELECT c.etapa_atual AS etapa,
   FROM solicitacoes_exame c
   LEFT JOIN solicitacao_fases f ON f.solicitacao_id = c.id AND f.etapa = c.etapa_atual
  WHERE c.ativo = 1
-   AND c.status <> 'ARQUIVADO'
+   AND c.status NOT IN ('ARQUIVADO','CANCELADA','DEVOLVIDA')
  GROUP BY c.etapa_atual;

@@ -23,6 +23,10 @@ class SolicitacaoProviderInterface(ABC):
 
     session: AsyncSession
 
+    async def reservar_escrita(self) -> None:
+        """Inicia a seção de decisão transacional para o fluxo clínico."""
+        raise NotImplementedError
+
     async def atribuir_macro(self, solicitacao_id: int, login: str, anterior: Optional[str]) -> bool:
         """Atribui a um residente ativo se a fase e a atribuição ainda conferem."""
         raise NotImplementedError
@@ -157,4 +161,20 @@ class SolicitacaoProviderInterface(ABC):
 
     async def arquivar_liberacao(self, solicitacao_id: int, agora: str, usuario: str) -> None:
         """Registra arquivamento após a liberação, sem commit."""
+        raise NotImplementedError
+
+    async def ocorrencias(self, numero: str) -> List[Dict[str, Any]]:
+        """Lista ocorrências, inclusive anteriores à abertura."""
+        raise NotImplementedError
+
+    async def criar_ocorrencia(self, dados: Dict[str, Any]) -> int:
+        """Cria uma ocorrência de recebimento ou de etapa."""
+        raise NotImplementedError
+
+    async def decidir_ocorrencia(self, dados: Dict[str, Any]) -> None:
+        """Atualiza a situação da ocorrência."""
+        raise NotImplementedError
+
+    async def vincular_ocorrencias(self, numero: str, solicitacao_id: int) -> None:
+        """Vincula ao exame o histórico da triagem anterior."""
         raise NotImplementedError

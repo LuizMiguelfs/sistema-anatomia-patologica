@@ -20,6 +20,12 @@ export const ACOES_FIXAS: ReadonlyArray<{ categoria: string; valor: string; rotu
   { categoria: 'CONFIGURACAO', valor: 'REATIVAR_USUARIO', rotulo: 'Acesso de usuário reativado' },
   // Solicitações de exame
   { categoria: 'NEGOCIO_CLINICO', valor: 'ABRIR_SOLICITACAO', rotulo: 'Entrada da solicitação no SAP' },
+  { categoria: 'NEGOCIO_CLINICO', valor: 'OCORRENCIA_ABERTA', rotulo: 'Não conformidade registrada' },
+  { categoria: 'NEGOCIO_CLINICO', valor: 'OCORRENCIA_RESOLVIDA', rotulo: 'Não conformidade resolvida' },
+  { categoria: 'NEGOCIO_CLINICO', valor: 'OCORRENCIA_RECUSADA', rotulo: 'Material recusado' },
+  { categoria: 'NEGOCIO_CLINICO', valor: 'OCORRENCIA_REAPRESENTADA', rotulo: 'Material reapresentado' },
+  { categoria: 'NEGOCIO_CLINICO', valor: 'OCORRENCIA_DEVOLVIDA', rotulo: 'Devolução ao setor de origem' },
+  { categoria: 'NEGOCIO_CLINICO', valor: 'OCORRENCIA_CANCELADA', rotulo: 'Solicitação cancelada' },
   { categoria: 'NEGOCIO_CLINICO', valor: 'ATRIBUIR_MACRO', rotulo: 'Atribuição na macroscopia' },
   { categoria: 'NEGOCIO_CLINICO', valor: 'MARCAR_RETIRADO', rotulo: 'Marcada como retirada' },
   { categoria: 'NEGOCIO_CLINICO', valor: 'DESFAZER_RETIRADA', rotulo: 'Retirada desfeita' },

@@ -65,7 +65,7 @@ async def consultar_laudos(solicitacao_id: int, provider: SolicitacaoProviderInt
                         "validado_por": registro["concluido_por"], "validado_em": registro["concluido_em"],
                     })
     estado = (
-        "ARQUIVADO" if solicitacao["status"] == STATUS_ARQUIVADO
+        solicitacao["status"] if solicitacao["status"] in {STATUS_ARQUIVADO, "DEVOLVIDA", "CANCELADA"}
         else "LIBERADO" if liberacao else "VALIDADO_PENDENTE_AGHU"
         if solicitacao["status"] == STATUS_AGUARDANDO_LIBERACAO else "EM_ANDAMENTO"
     )

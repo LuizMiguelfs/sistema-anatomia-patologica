@@ -78,9 +78,10 @@ class SolicitacaoInconformidade(Base):
     """Inconformidade da solicitação (RF020); aberta impede o avanço (RF019)."""
 
     __tablename__ = "solicitacao_inconformidades"
+    numero_aghu = Column(String(20), index=True)
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    solicitacao_id = Column(Integer, ForeignKey("solicitacoes_exame.id"), nullable=False)
+    solicitacao_id = Column(Integer, ForeignKey("solicitacoes_exame.id"), nullable=True)
     motivo = Column(String(500), nullable=False)
     situacao = Column(String(20), nullable=False, server_default="ABERTA")
     resolucao = Column(String(500))

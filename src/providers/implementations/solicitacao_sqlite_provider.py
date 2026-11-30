@@ -41,9 +41,16 @@ def get_sql_query(file_path: str) -> str:
 class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
     """Acesso a solicitações, amostras, movimentações, pendências, fluxo configurável e numeração."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, escrita: bool = False) -> None:
         """Recebe a sessão assíncrona do banco local da aplicação."""
         self.session = session
+        self.escrita = escrita
+
+    async def reservar_escrita(self) -> None:
+        """Serializa decisões locais antes de reler o estado que autoriza a mutação."""
+        if self.escrita:
+            await self.session.execute(text("BEGIN IMMEDIATE"))
+            self.escrita = False
 
     @staticmethod
     def _decifrar(linha: Dict[str, Any]) -> Dict[str, Any]:
@@ -95,6 +102,7 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
 
     async def buscar_por_id(self, solicitacao_id: int) -> Optional[Dict[str, Any]]:
         """Executa `solicitacao/buscar_por_id.sql`."""
+        await self.reservar_escrita()
         return await self._one("solicitacao/buscar_por_id.sql", {"solicitacao_id": solicitacao_id})
 
     async def proximo_numero(self, sigla: str, ano: int) -> int:
@@ -310,3 +318,20 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
         await self._exec("solicitacao/arquivar_liberacao.sql", {
             "solicitacao_id": solicitacao_id, "agora": agora, "usuario": usuario,
         })
+
+    async def ocorrencias(self, numero: str) -> List[Dict[str, Any]]:
+        """Lista ocorrências, inclusive anteriores à abertura."""
+        return await self._all("solicitacao/ocorrencias.sql", {"numero": numero})
+
+    async def criar_ocorrencia(self, dados: Dict[str, Any]) -> int:
+        """Cria uma ocorrência de recebimento ou de etapa."""
+        row = await self._one("solicitacao/criar_ocorrencia.sql", dados)
+        return row["id"]
+
+    async def decidir_ocorrencia(self, dados: Dict[str, Any]) -> None:
+        """Atualiza a situação da ocorrência."""
+        await self._exec("solicitacao/decidir_ocorrencia.sql", dados)
+
+    async def vincular_ocorrencias(self, numero: str, solicitacao_id: int) -> None:
+        """Vincula ao exame o histórico da triagem anterior."""
+        await self._exec("solicitacao/vincular_ocorrencias.sql", {"numero": numero, "id": solicitacao_id})
