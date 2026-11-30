@@ -30,7 +30,7 @@
         <p class="col-span-2 md:col-span-3"><span class="text-gray-500">Paciente:</span> {{ form.solicitacao.paciente_nome }}</p>
         <p class="col-span-2 md:col-span-3">
           <span class="text-gray-500">Amostras ({{ form.solicitacao.amostras.length }}):</span>
-          {{ form.solicitacao.amostras.map(a => a.descricao || `Amostra ${a.amostra_aghu}`).join('; ') || '—' }}
+          {{ form.solicitacao.amostras.map(rotuloAmostra).join('; ') || '—' }}
         </p>
       </div>
 
@@ -156,7 +156,7 @@ import ListaCassetes from './ListaCassetes.vue';
 import type { Cassete } from '../services/cassetes';
 import type { FormularioFase, ValorCampo } from '../services/fases';
 import {
-  camposFaltando, concluirFormulario, dadosParaEnvio, obterFormulario, salvarFormulario,
+  camposFaltando, concluirFormulario, dadosParaEnvio, obterFormulario, rotuloAmostra, salvarFormulario,
 } from '../services/fases';
 import { formatarDataHora, mensagemErro } from '../services/solicitacoes';
 
@@ -282,7 +282,7 @@ async function concluir(): Promise<void> {
   try {
     aplicar(await concluirFormulario(props.etapa, props.solicitacaoId, dadosParaEnvio(form.value.campos, dados.value)));
     confirmando.value = false;
-    aviso.value = 'Fase concluída. A solicitação seguiu para a próxima fase.';
+    aviso.value = 'Fase concluída. A solicitação seguiu para a próxima etapa; se houve validação clínica final, aguardará a liberação do laudo no AGHU.';
     versaoHistorico.value += 1;
     emit('alterado');
   } catch (e) {

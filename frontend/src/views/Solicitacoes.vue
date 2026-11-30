@@ -4,6 +4,8 @@
   - Não retirados: urgentes no topo; depois do recebimento mais antigo para o mais recente.
   - Retirados: da retirada mais recente para a mais antiga.
   - Só a Recepção marca (ou desfaz) a retirada, sempre com confirmação; o backend registra e audita.
+  - A Recepção abre no SAP uma solicitação recebida no AGHU: digita o número, confere a prévia (tipo,
+    origem, status, data e amostras com ID) e confirma. Com pendência (ex.: tipos conflitantes), não abre.
   A aba vem de `route.meta.situacao`.
 -->
 <template>
@@ -21,14 +23,15 @@
       </router-link>
     </nav>
 
-    <!-- Arquivados: previsto, ainda não implementado no MVP -->
-    <div v-if="situacao === 'ARQUIVADO'" class="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center">
-      <p class="text-lg font-semibold text-gray-700">Em breve</p>
-      <p class="mt-1 text-sm text-gray-500">A aba de solicitações arquivadas (do arquivamento mais recente para o mais antigo) faz parte das próximas entregas.</p>
-    </div>
 
-    <template v-else>
       <p class="text-sm text-gray-600">{{ descricaoAba }}</p>
+    <template v-else>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-gray-600">{{ descricaoAba }}</p>
+        <Button v-if="ehRecepcao && situacao === 'NAO_RETIRADO'" variant="primary" @click="abrirModalAghu">
+          Abrir solicitação do AGHU
+        </Button>
+      </div>
 
       <!-- Filtros -->
       <div class="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-white p-4 md:grid-cols-12">
@@ -43,7 +46,7 @@
           <option v-for="t in TIPOS_EXAME" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
         </select>
         <div class="flex items-center gap-2 text-sm text-gray-600 md:col-span-4">
-          <span class="shrink-0">{{ situacao === 'RETIRADO' ? 'Retirado entre' : 'Recebido entre' }}</span>
+          <span class="shrink-0">{{ situacao === 'RETIRADO' ? 'Retirado entre' : situacao === 'ARQUIVADO' ? 'Atualizado entre' : 'Recebido entre' }}</span>
           <input v-model="filtros.de" type="date" class="min-w-0 flex-1 rounded border p-2 text-sm" aria-label="Data inicial" />
           <span class="shrink-0">e</span>
           <input v-model="filtros.ate" type="date" class="min-w-0 flex-1 rounded border p-2 text-sm" aria-label="Data final" />
@@ -70,9 +73,9 @@
               <th class="px-3 py-2">Prontuário</th>
               <th class="px-3 py-2">Exame</th>
               <th class="px-3 py-2">Amostras</th>
-              <th class="px-3 py-2">{{ situacao === 'RETIRADO' ? 'Retirado em' : 'Recebido em' }}</th>
+              <th class="px-3 py-2">{{ situacao === 'RETIRADO' ? 'Retirado em' : situacao === 'ARQUIVADO' ? 'Arquivado em' : 'Recebido em' }}</th>
               <th v-if="situacao === 'RETIRADO'" class="px-3 py-2">Fase atual</th>
-              <th v-if="ehRecepcao" class="px-3 py-2"></th>
+              <th v-if="estacaoAutenticada" class="px-3 py-2"></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-100">
@@ -98,13 +101,14 @@
                 <span class="block text-xs text-gray-500">{{ s.descricao_amostras || 'Sem descrição no AGHU' }}</span>
               </td>
               <td class="px-3 py-3 whitespace-nowrap">
-                {{ formatarDataHora(situacao === 'RETIRADO' ? s.retirado_em : s.criado_em) }}
+                {{ formatarDataHora(situacao === 'RETIRADO' ? s.retirado_em : situacao === 'ARQUIVADO' ? s.atualizado_em : s.criado_em) }}
                 <span v-if="situacao === 'RETIRADO' && s.retirado_por" class="block text-xs text-gray-500">por {{ s.retirado_por }}</span>
               </td>
               <td v-if="situacao === 'RETIRADO'" class="px-3 py-3">{{ rotuloEtapa(s.etapa_atual) }}</td>
-              <td v-if="ehRecepcao" class="px-3 py-3 text-right">
-                <Button v-if="situacao === 'NAO_RETIRADO'" variant="primary" @click="pedirConfirmacao(s, 'retirar')">Marcar como retirado</Button>
-                <Button v-else variant="default" @click="pedirConfirmacao(s, 'desfazer')">Desfazer</Button>
+              <td v-if="estacaoAutenticada" class="px-3 py-3 text-right">
+                <Button v-if="situacao === 'NAO_RETIRADO'" variant="primary" @click="pedirConfirmacao(s, 'retirar')">Confirmar retirada</Button>
+                <Button v-else-if="situacao === 'RETIRADO'" variant="default" @click="pedirConfirmacao(s, 'desfazer')">Desfazer</Button>
+                <Button v-else variant="default" @click="abrirArquivo(s.id)">Histórico e laudos</Button>
               </td>
             </tr>
           </tbody>
@@ -118,10 +122,94 @@
           <Button variant="default" :disabled="pagina >= totalPaginas || carregando" @click="pesquisar(pagina + 1)">Próxima</Button>
         </div>
       </div>
-    </template>
+
+    <!-- Abrir solicitação do AGHU (Recepção) -->
+    <Modal :show="modalAghu" largura="xl" @close="fecharModalAghu">
+      <template #header>Abrir solicitação do AGHU</template>
+      <div class="space-y-4 text-sm">
+        <form class="flex gap-2" @submit.prevent="consultarAghu">
+          <input
+            v-model="numeroAghu"
+            class="min-w-0 flex-1 rounded border p-2 font-mono"
+            inputmode="numeric"
+            placeholder="Número da solicitação no AGHU"
+            aria-label="Número da solicitação no AGHU"
+          />
+          <Button variant="default" type="submit" :loading="consultando">Consultar</Button>
+        </form>
+
+        <p v-if="erroAghu" class="rounded bg-red-50 p-3 text-red-700" role="alert">{{ erroAghu }}</p>
+
+        <template v-if="previa">
+          <div class="grid grid-cols-2 gap-x-4 gap-y-1 rounded border border-gray-200 bg-gray-50 p-3 md:grid-cols-3">
+            <p><span class="text-gray-500">Solicitação AGHU:</span> <span class="font-mono">{{ previa.solicitacao_aghu }}</span></p>
+            <p>
+              <span class="text-gray-500">Exame:</span>
+              <strong>{{ previa.tipo_exame || (previa.tipos_exame.length ? previa.tipos_exame.join(' + ') : '—') }}</strong>
+              <span v-if="previa.urgente" class="ml-1 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold uppercase text-white">Urgente</span>
+            </p>
+            <p><span class="text-gray-500">Data:</span> {{ formatarData(previa.data_solicitacao) }}</p>
+            <p><span class="text-gray-500">Origem:</span> {{ previa.origem || '—' }}</p>
+            <p><span class="text-gray-500">Unidade:</span> {{ previa.unidade || '—' }}</p>
+            <p><span class="text-gray-500">Especialidade:</span> {{ previa.especialidade || '—' }}</p>
+            <p><span class="text-gray-500">Status no AGHU:</span> {{ previa.status_descricao || previa.status_aghu || '—' }}</p>
+            <p><span class="text-gray-500">Paciente:</span> {{ previa.paciente_nome }}</p>
+            <p><span class="text-gray-500">Prontuário:</span> <span class="font-mono">{{ previa.prontuario_aghu || '—' }}</span></p>
+          </div>
+
+          <div v-if="previa.pendencias.length" class="rounded border border-red-200 bg-red-50 p-3 text-red-800" role="alert">
+            <p class="font-semibold">Esta solicitação não pode ser aberta no SAP:</p>
+            <ul class="ml-5 list-disc">
+              <li v-for="p in previa.pendencias" :key="p">{{ textoPendencia(p) }}</li>
+            </ul>
+            <p class="mt-1 text-xs">Acione a TI para conferir a solicitação no AGHU.</p>
+          </div>
+          <p v-else-if="previa.solicitacao_existente" class="rounded bg-amber-50 p-3 text-amber-800">
+            Já aberta no SAP como <strong class="font-mono">{{ previa.solicitacao_existente }}</strong>.
+          </p>
+
+          <div>
+            <p class="mb-1 font-semibold text-gray-700">
+              Amostras destinadas à Anatomia ({{ previa.amostras.length }})
+              <span v-if="previa.amostras_canceladas" class="font-normal text-gray-500">
+                · {{ previa.amostras_canceladas }} cancelada(s) no AGHU, fora da abertura
+              </span>
+            </p>
+            <div class="overflow-x-auto rounded border border-gray-200">
+              <table class="w-full text-left">
+                <thead>
+                  <tr class="bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    <th class="px-2 py-1">ID</th>
+                    <th class="px-2 py-1">Código</th>
+                    <th class="px-2 py-1">Exame</th>
+                    <th class="px-2 py-1">Descrição do material</th>
+                    <th class="px-2 py-1">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  <tr v-if="!previa.amostras.length"><td colspan="5" class="px-2 py-2 text-center text-gray-500">Nenhuma amostra vigente.</td></tr>
+                  <tr v-for="a in previa.amostras" :key="a.id_amostra || String(a.amostra_aghu)">
+                    <td class="px-2 py-1 font-mono whitespace-nowrap">{{ a.id_amostra || a.amostra_aghu }}</td>
+                    <td class="px-2 py-1 font-mono">{{ a.codigo_exame || '—' }}<span v-if="a.tipo_exame" class="text-gray-500"> ({{ a.tipo_exame }})</span></td>
+                    <td class="px-2 py-1">{{ a.nome_exame || '—' }}</td>
+                    <td class="px-2 py-1">{{ a.descricao || 'Sem descrição no AGHU' }}</td>
+                    <td class="px-2 py-1">{{ a.status_descricao || a.status || '—' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500">Os dados vêm do AGHU e não podem ser editados no SAP. A abertura fica registrada com seu usuário, data e hora.</p>
+        </template>
+      </div>
+      <template #footer>
+        <Button variant="default" @click="fecharModalAghu">Fechar</Button>
+        <Button variant="primary" :disabled="!podeAbrir(previa)" :loading="abrindo" @click="confirmarAbertura">Abrir no SAP</Button>
+      </template>
+    </Modal>
 
     <!-- Confirmação de retirar / desfazer -->
-    <Modal :show="!!confirmacao" @close="confirmacao = null">
+    <Modal :show="!!confirmacao" @close="cancelarConfirmacao">
       <template #header>{{ confirmacao?.acao === 'retirar' ? 'Marcar como retirado' : 'Desfazer retirada' }}</template>
       <div v-if="confirmacao" class="space-y-2 text-sm">
         <p v-if="confirmacao.acao === 'retirar'">
@@ -132,12 +220,35 @@
           Desfazer a retirada da solicitação <strong class="font-mono">{{ confirmacao.item.identificador_interno }}</strong>?
           Ela voltará para "Não retirados".
         </p>
-        <p class="text-xs text-gray-500">A ação fica registrada com seu usuário, data e hora.</p>
+        <label class="block">Login do profissional responsável
+          <input v-model.trim="credencial.username" type="text" autocomplete="off" class="mt-1 w-full rounded border px-2 py-1" />
+        </label>
+        <label class="block">Senha institucional do responsável
+          <input v-model="credencial.password" type="password" autocomplete="off" class="mt-1 w-full rounded border px-2 py-1" />
+        </label>
+        <p class="text-xs text-gray-500">A retirada será atribuída a quem confirmar com a própria credencial, mesmo em estação de outra pessoa. A senha não será armazenada.</p>
       </div>
       <template #footer>
-        <Button variant="default" @click="confirmacao = null">Cancelar</Button>
-        <Button :variant="confirmacao?.acao === 'retirar' ? 'primary' : 'warning'" :loading="processando" @click="confirmar">Confirmar</Button>
+        <Button variant="default" @click="cancelarConfirmacao">Cancelar</Button>
+        <Button :variant="confirmacao?.acao === 'retirar' ? 'primary' : 'warning'" :loading="processando" :disabled="!credencial.username || !credencial.password" @click="confirmar">Confirmar</Button>
       </template>
+    </Modal>
+    <Modal :show="arquivoAberto !== null" @close="arquivoAberto = null">
+      <template #header>Histórico e laudos disponíveis</template>
+      <p v-if="carregandoArquivo" class="text-sm">Carregando...</p>
+      <p v-else-if="!arquivoDados" class="text-sm text-gray-500">Histórico indisponível.</p>
+      <div v-else-if="arquivoDados" class="space-y-3 text-sm">
+        <p class="text-xs text-gray-500">{{ arquivoDados.aviso }}</p>
+        <p>Estado: <strong>{{ arquivoDados.estado }}</strong></p>
+        <p v-if="arquivoDados.liberacao">Evento: {{ arquivoDados.liberacao.referencia }} · {{ formatarDataHora(arquivoDados.liberacao.liberado_em) }}</p>
+        <div v-for="(doc, i) in arquivoDados.documentos" :key="i" class="rounded border p-2">
+          <p class="font-semibold">{{ rotuloEtapa(doc.fase) }} · {{ doc.tipo }}</p>
+          <p class="whitespace-pre-wrap">{{ doc.conteudo }}</p>
+          <p class="text-xs text-gray-500">Validado por {{ doc.validado_por }} · {{ formatarDataHora(doc.validado_em) }}</p>
+        </div>
+        <LinhaDoTempo v-if="arquivoAberto" :solicitacao-id="arquivoAberto" />
+      </div>
+      <template #footer><Button variant="default" @click="arquivoAberto = null">Fechar</Button></template>
     </Modal>
   </div>
 </template>
@@ -147,10 +258,13 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import Button from '../components/Button.vue';
 import Modal from '../components/Modal.vue';
+import LinhaDoTempo from '../components/LinhaDoTempo.vue';
+import { consultarLaudos, type HistoricoLaudo } from '../services/laudos';
 import { useAuthStore } from '../stores/auth';
-import type { SituacaoRetirada, SolicitacaoExame } from '../services/solicitacoes';
+import type { PreviaAghu, SituacaoRetirada, SolicitacaoExame } from '../services/solicitacoes';
 import {
-  TIPOS_EXAME, desfazerRetirada, formatarDataHora, listarSolicitacoes, marcarRetirado, mensagemErro, rotuloEtapa,
+  TIPOS_EXAME, abrirSolicitacao, consultarSolicitacaoAghu, desfazerRetirada, formatarData, formatarDataHora,
+  listarSolicitacoes, marcarRetirado, mensagemErro, podeAbrir, rotuloEtapa, textoPendencia,
 } from '../services/solicitacoes';
 
 const ABAS = [
@@ -163,11 +277,14 @@ const LIMITE = 20;
 const route = useRoute();
 const auth = useAuthStore();
 const situacao = computed(() => String(route.meta.situacao || 'NAO_RETIRADO'));
-const ehRecepcao = computed(() => auth.hasRole('RECEPCAO'));
-const colunas = computed(() => 7 + (situacao.value === 'RETIRADO' ? 1 : 0) + (ehRecepcao.value ? 1 : 0));
+// A ação pode ser iniciada de qualquer estação autenticada; o backend reautentica o profissional Recepção.
+const estacaoAutenticada = computed(() => auth.isAuthenticated);
+const colunas = computed(() => 7 + (situacao.value === 'RETIRADO' ? 1 : 0) + (estacaoAutenticada.value ? 1 : 0));
 const descricaoAba = computed(() => situacao.value === 'RETIRADO'
   ? 'Solicitações cujo material já saiu da recepção, da retirada mais recente para a mais antiga.'
-  : 'Solicitações recebidas cujo material ainda está na recepção. Urgências no topo; depois, do recebimento mais antigo para o mais recente.');
+  : situacao.value === 'ARQUIVADO'
+    ? 'Solicitações arquivadas, da mais recente para a mais antiga. O registro oficial do laudo permanece no AGHU.'
+    : 'Solicitações recebidas cujo material ainda está na recepção. Urgências no topo; depois, do recebimento mais antigo para o mais recente.');
 
 const filtros = reactive({ busca: '', tipo_exame: '', de: '', ate: '' });
 const itens = ref<SolicitacaoExame[]>([]);
@@ -180,10 +297,27 @@ const totalPaginas = computed(() => Math.max(1, Math.ceil(total.value / LIMITE))
 
 const confirmacao = ref<{ item: SolicitacaoExame; acao: 'retirar' | 'desfazer' } | null>(null);
 const processando = ref(false);
+const credencial = reactive({ username: '', password: '' });
+const arquivoAberto = ref<number | null>(null);
+const arquivoDados = ref<HistoricoLaudo | null>(null);
+const carregandoArquivo = ref(false);
+function cancelarConfirmacao(): void {
+  confirmacao.value = null;
+  credencial.username = '';
+  credencial.password = '';
+}
+async function abrirArquivo(id: number): Promise<void> {
+  arquivoAberto.value = id;
+  arquivoDados.value = null;
+  carregandoArquivo.value = true;
+  try { arquivoDados.value = await consultarLaudos(id); }
+  catch (e) { erro.value = mensagemErro(e); arquivoAberto.value = null; }
+  finally { carregandoArquivo.value = false; }
+}
 
 /** Carrega a página pedida da aba atual com os filtros. */
 async function pesquisar(novaPagina: number): Promise<void> {
-  if (situacao.value === 'ARQUIVADO') return;
+  // A aba Arquivados usa os mesmos filtros e paginação das demais.
   carregando.value = true;
   erro.value = '';
   try {
@@ -208,6 +342,8 @@ function limpar(): void {
 function pedirConfirmacao(item: SolicitacaoExame, acao: 'retirar' | 'desfazer'): void {
   aviso.value = '';
   erro.value = '';
+  credencial.username = '';
+  credencial.password = '';
   confirmacao.value = { item, acao };
 }
 
@@ -218,19 +354,79 @@ async function confirmar(): Promise<void> {
   processando.value = true;
   try {
     if (acao === 'retirar') {
-      await marcarRetirado(item.id);
+      await marcarRetirado(item.id, { ...credencial });
       aviso.value = `Solicitação ${item.identificador_interno} marcada como retirada.`;
     } else {
-      await desfazerRetirada(item.id);
+      await desfazerRetirada(item.id, { ...credencial });
       aviso.value = `Retirada da solicitação ${item.identificador_interno} desfeita.`;
     }
-    confirmacao.value = null;
+    cancelarConfirmacao();
     await pesquisar(pagina.value);
   } catch (e) {
-    confirmacao.value = null;
+    cancelarConfirmacao();
     erro.value = mensagemErro(e);
   } finally {
     processando.value = false;
+  }
+}
+
+// --- Abrir solicitação do AGHU (Recepção) ---------------------------------
+const modalAghu = ref(false);
+const numeroAghu = ref('');
+const previa = ref<PreviaAghu | null>(null);
+const erroAghu = ref('');
+const consultando = ref(false);
+const abrindo = ref(false);
+
+/** Abre o modal limpo. */
+function abrirModalAghu(): void {
+  aviso.value = '';
+  erro.value = '';
+  numeroAghu.value = '';
+  previa.value = null;
+  erroAghu.value = '';
+  modalAghu.value = true;
+}
+
+/** Fecha o modal. */
+function fecharModalAghu(): void {
+  modalAghu.value = false;
+}
+
+/** Consulta a solicitação no AGHU (somente leitura) e mostra a prévia. */
+async function consultarAghu(): Promise<void> {
+  const numero = numeroAghu.value.trim();
+  previa.value = null;
+  erroAghu.value = '';
+  if (!/^\d+$/.test(numero)) {
+    erroAghu.value = 'Informe o número da solicitação (só dígitos).';
+    return;
+  }
+  consultando.value = true;
+  try {
+    previa.value = await consultarSolicitacaoAghu(numero);
+  } catch (e) {
+    erroAghu.value = mensagemErro(e, 'Não foi possível consultar o AGHU.');
+  } finally {
+    consultando.value = false;
+  }
+}
+
+/** Abre a solicitação no SAP e mostra o identificador interno e os IDs das amostras. */
+async function confirmarAbertura(): Promise<void> {
+  if (!previa.value || !podeAbrir(previa.value)) return;
+  abrindo.value = true;
+  erroAghu.value = '';
+  try {
+    const aberta = await abrirSolicitacao(String(previa.value.solicitacao_aghu));
+    const ids = aberta.amostras.map((a) => a.identificador || a.amostra_aghu).join(', ');
+    aviso.value = `Solicitação ${aberta.identificador_interno} aberta com ${aberta.amostras.length} amostra(s): ${ids}.`;
+    modalAghu.value = false;
+    await pesquisar(1);
+  } catch (e) {
+    erroAghu.value = mensagemErro(e, 'Não foi possível abrir a solicitação.');
+  } finally {
+    abrindo.value = false;
   }
 }
 
