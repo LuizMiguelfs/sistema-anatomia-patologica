@@ -92,6 +92,7 @@ class SolicitacaoDetalhe(SolicitacaoResumo):
     prontuario_aghu: Optional[NumeroAghu] = None
     ultima_sincronizacao_aghu: Optional[str] = None
     criado_por: str
+    responsavel: Optional[str] = None  # quem está com o material agora (posse confirmada ou atribuição)
     amostras: List[AmostraSolicitacao]
     cassetes: List[Dict[str, Any]] = Field(default_factory=list)
     acoes: AcoesSolicitacao

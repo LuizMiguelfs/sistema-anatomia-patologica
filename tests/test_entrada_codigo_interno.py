@@ -110,6 +110,15 @@ def test_abertura_distingue_pedido_recebimento_no_aghu_e_abertura_no_sap(api):
     assert novos["recebido_aghu_em"] == "2026-03-11T08:30:00"
 
 
+def test_detalhe_traz_o_responsavel_como_a_lista(api):
+    client, _ = api
+    aberta = _abrir(client, "700001").json()
+    assert aberta["responsavel"] == "ana.recepcao"  # quem abriu fica com o material até a retirada
+    detalhe = client.get(f"/api/solicitacoes/{aberta['id']}", headers=REC).json()
+    lista = client.get("/api/solicitacoes", params={"situacao": "TODAS"}, headers=REC).json()["items"]
+    assert detalhe["responsavel"] == lista[0]["responsavel"] == "ana.recepcao"
+
+
 def test_datas_que_o_aghu_nao_informa_ficam_vazias(api):
     client, _ = api
     so_pedido = _abrir(client, "700002").json()
