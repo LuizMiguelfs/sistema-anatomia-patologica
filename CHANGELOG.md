@@ -7,6 +7,8 @@
 - **Código interno gerado uma única vez:** a nova tentativa de abrir a mesma solicitação devolve 409 com o código já gerado e não consome número; conflito de numeração não abre nem repete código; o trigger `solicitacoes_exame_codigo_imutavel` impede alterar o código. Depois do aceite, o modal mostra o código gerado e não permite reenviar.
 - **Três datas separadas:** pedido no AGHU (`pedido_aghu_em`), recebimento no AGHU (`recebido_aghu_em`, coluna opcional `data_recebimento` do CSV) e abertura no SAP (`criado_em`). Migração `20261130_entrada_codigo`.
 - Pendente: nome da coluna de recebimento no export do AGHU e as datas no SQL do provider PostgreSQL (DBA/SETISD).
+- **Carga de demonstração corrigida:** `scripts/seed_mvp.py` conclui a Macroscopia com um cassete por amostra (formato do #26) e volta a completar no Render; `tests/test_seed_mvp.py` roda a carga inteira para não quebrar de novo sem aviso.
+- **Detalhe da solicitação:** `GET /api/solicitacoes/{id}` (e a resposta da abertura) passa a trazer `responsavel`, como a lista.
 
 ## Não lançado — Importação do CSV do AGHU
 
