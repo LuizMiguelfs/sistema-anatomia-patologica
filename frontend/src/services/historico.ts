@@ -58,6 +58,9 @@ export function detalheDoEvento(evento: EventoHistorico): string | null {
     const codigo = campo(evento.dados_novos, 'identificador_interno');
     return codigo ? `Código interno ${codigo}` : null;
   }
+  if (acao.startsWith('OCORRENCIA_')) {
+    return [campo(evento.dados_novos, 'motivo'), campo(evento.dados_novos, 'explicacao')].filter(Boolean).join(' · ');
+  }
   if (acao === 'ATRIBUIR_MACRO' || acao === 'ASSUMIR_EXAME') return campo(evento.dados_novos, 'responsavel');
   if (acao === 'DESFAZER_RETIRADA') {
     const origem = campo(evento.dados_anteriores, 'etapa_atual');
@@ -83,9 +86,9 @@ export function montarLinhaDoTempo(eventos: EventoHistorico[]): ItemLinhaDoTempo
 }
 
 /** Busca o histórico da solicitação na trilha de auditoria. */
-export async function listarHistorico(solicitacaoId: number): Promise<PaginaHistorico> {
+export async function listarHistorico(solicitacaoId: number, triagem = ''): Promise<PaginaHistorico> {
   const { data } = await api.get<PaginaHistorico>('/api/auditoria/historico', {
-    params: { recurso: `${RECURSO_SOLICITACAO}:${solicitacaoId}`, limite: LIMITE_HISTORICO },
+    params: { recurso: triagem ? `triagem:${triagem}` : `${RECURSO_SOLICITACAO}:${solicitacaoId}`, limite: LIMITE_HISTORICO },
   });
   return data;
 }

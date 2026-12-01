@@ -35,6 +35,7 @@ TIPOS_SEMPRE_URGENTES = {"CO"}
 ETAPA_ARQUIVO = "ARQUIVO"
 STATUS_EM_ANDAMENTO = "EM_ANDAMENTO"
 STATUS_ARQUIVADO = "ARQUIVADO"
+STATUS_ENCERRADOS = {STATUS_ARQUIVADO, "DEVOLVIDA", "CANCELADA"}
 
 # Perfis (RF002), os mesmos do RBAC local (`authorized_users`).
 PERFIL_RECEPCAO = "RECEPCAO"
@@ -199,9 +200,9 @@ def _tipo_aghu(cabecalho: Dict[str, Any]) -> str:
 def _validar_solicitacao(numero_aghu: str) -> str:
     """Número da solicitação só com dígitos; 422 caso contrário."""
     numero = (numero_aghu or "").strip()
-    if not numero.isdigit():
+    if len(numero) > 20 or not numero.isascii() or not numero.isdigit():
         raise HTTPException(status_code=422, detail="Informe um número de solicitação válido.")
-    return numero
+    return numero.lstrip("0") or "0"
 
 
 async def consultar_solicitacao_aghu(
@@ -252,6 +253,13 @@ async def abrir_solicitacao(
     # Nunca aceitar tipo do cliente. Até a validação do mapeamento SQL pelo DBA,
     # bloquear abertura sem tipo do AGHU (fail closed, RNF005).
     tipo = _tipo_aghu(cabecalho)
+    await provider.reservar_escrita()
+    ocorrencias = await provider.ocorrencias(numero)
+    for ocorrencia in ocorrencias:
+        if ocorrencia["situacao"] == "CANCELADA":
+            raise HTTPException(409, "Solicitação cancelada. É necessária uma nova solicitação no AGHU.")
+        if ocorrencia["situacao"] in {"RECUSADA", "ABERTA", "DEVOLVIDA"}:
+            raise HTTPException(409, "Regularize a ocorrência antes de abrir a solicitação.")
     etapa_inicial = await provider.etapa_inicial(tipo)
     if not etapa_inicial:
         raise HTTPException(status_code=409, detail=f"Fluxo do exame {tipo} não está configurado.")
@@ -278,6 +286,7 @@ async def abrir_solicitacao(
                 "agora": agora,
             }
         )
+        await provider.vincular_ocorrencias(numero, solicitacao_id)
         for amostra in amostras:
             await provider.inserir_amostra(solicitacao_id, str(amostra["amostra_aghu"]), amostra.get("descricao"))
         await provider.inserir_movimentacao(
@@ -331,7 +340,7 @@ async def obter_solicitacao(solicitacao_id: int, usuario: Dict[str, Any], provid
     perfil = _perfil(usuario)
     responsavel = perfil in PERFIS_POR_ETAPA.get(etapa, set())
     em_desvio = await _esta_em_desvio(provider, solicitacao)
-    arquivado = solicitacao["status"] == STATUS_ARQUIVADO
+    arquivado = solicitacao["status"] in STATUS_ENCERRADOS
     destinos = [] if arquivado else await provider.destinos(solicitacao["tipo_exame"], etapa, "ENCAMINHAMENTO")
     # Concluir a etapa atual: na Recepção é marcar retirado; nas fases, o "Concluído" do formulário
     # (/api/fases). Não há outro caminho para avançar (RN-03, T4.2).
@@ -366,8 +375,8 @@ async def encaminhar_solicitacao(
     destino = (destino or "").strip().upper()
     solicitacao = await _solicitacao_ou_404(provider, solicitacao_id)
     etapa = solicitacao["etapa_atual"]
-    if solicitacao["status"] == STATUS_ARQUIVADO:
-        raise HTTPException(status_code=409, detail="Solicitação arquivada não pode ser encaminhada.")
+    if solicitacao["status"] in STATUS_ENCERRADOS:
+        raise HTTPException(status_code=409, detail="Solicitação encerrada não pode ser encaminhada.")
     _exigir_perfil(usuario, PERFIS_POR_ETAPA.get(etapa, set()), f"encaminhar a partir de {etapa}")
 
     permitidos = await provider.destinos(solicitacao["tipo_exame"], etapa, "ENCAMINHAMENTO")
@@ -376,6 +385,8 @@ async def encaminhar_solicitacao(
             status_code=409,
             detail=f"Destino {destino or '(vazio)'} não é permitido a partir de {etapa} para {solicitacao['tipo_exame']}.",
         )
+    if destino != "RECEPCAO":
+        await _exigir_sem_pendencias(provider, solicitacao_id)
     status = _status_derivado(destino)
     agora = _agora()
     try:
@@ -407,8 +418,8 @@ async def retornar_solicitacao(
     texto = _motivo_obrigatorio(motivo)
     solicitacao = await _solicitacao_ou_404(provider, solicitacao_id)
     etapa = solicitacao["etapa_atual"]
-    if solicitacao["status"] == STATUS_ARQUIVADO:
-        raise HTTPException(status_code=409, detail="Solicitação arquivada não pode ser retornada.")
+    if solicitacao["status"] in STATUS_ENCERRADOS:
+        raise HTTPException(status_code=409, detail="Solicitação encerrada não pode ser retornada.")
     _exigir_perfil(usuario, PERFIS_POR_ETAPA.get(etapa, set()), f"retornar a solicitação a partir de {etapa}")
 
     desvio = await _esta_em_desvio(provider, solicitacao)
@@ -497,7 +508,7 @@ async def conferir_dados_aghu(
         "solicitacao_id": solicitacao_id, "atualizacao_pendente": bool(resultado["divergencias"]),
         "divergencias": resultado["divergencias"],
         "ultima_sincronizacao_aghu": solicitacao.get("ultima_sincronizacao_aghu"),
-        "pode_sincronizar": _perfil(usuario) == PERFIL_RECEPCAO and solicitacao["status"] != STATUS_ARQUIVADO,
+        "pode_sincronizar": _perfil(usuario) == PERFIL_RECEPCAO and solicitacao["status"] not in STATUS_ENCERRADOS,
     }
 
 
@@ -508,8 +519,8 @@ async def sincronizar_dados_aghu(
     """Refaz comparação no POST (evita confiar no preview), atualiza snapshot e audita."""
     _exigir_perfil(usuario, {PERFIL_RECEPCAO}, "sincronizar dados cadastrais")
     solicitacao = await _solicitacao_ou_404(provider, solicitacao_id)
-    if solicitacao["status"] == STATUS_ARQUIVADO:
-        raise HTTPException(status_code=409, detail="Solicitação arquivada: preserve o snapshot e encaminhe a correção à gestão.")
+    if solicitacao["status"] in STATUS_ENCERRADOS:
+        raise HTTPException(status_code=409, detail="Solicitação encerrada: preserve o snapshot e encaminhe a correção à gestão.")
     resultado = await _comparar_com_aghu(solicitacao, aghu)
     if not resultado["divergencias"]:
         return await obter_solicitacao(solicitacao_id, usuario, provider)

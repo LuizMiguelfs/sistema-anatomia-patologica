@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, Field, ConfigDict
 
 from ..auth.auth import auth_handler
-from ..controllers import solicitacao_controller
+from ..controllers import ocorrencia_controller, solicitacao_controller
 from ..dependencies import get_aghu_solicitacao_provider, get_solicitacao_provider
 from ..providers.interfaces.aghu_solicitacao_provider_interface import AghuSolicitacaoProviderInterface
 from ..providers.interfaces.solicitacao_provider_interface import SolicitacaoProviderInterface
@@ -265,3 +265,28 @@ async def retornar(
 ) -> Dict[str, Any]:
     """UC012 / RF015: devolve a solicitação à etapa de origem (motivo obrigatório)."""
     return await solicitacao_controller.retornar_solicitacao(solicitacao_id, dados.motivo, usuario, _ip(request), provider)
+
+
+class DecisaoOcorrencia(BaseModel):
+    """Decisão atual e justificativa, com referência à ocorrência quando já existe."""
+    situacao: str = Field(min_length=1, max_length=20)
+    motivo: str = Field(min_length=1, max_length=500)
+    explicacao: str = Field(default="", max_length=500)
+    ocorrencia_id: Optional[int] = Field(default=None, gt=0)
+
+
+@router.get("/aghu/{numero}/ocorrencias")
+async def ocorrencias(numero: str, usuario: dict = Depends(auth_handler.decode_token),
+                      provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider)) -> dict:
+    """Lista ocorrências e decisões disponíveis para a pessoa autenticada."""
+    return await ocorrencia_controller.consultar(numero, usuario, provider)
+
+
+@router.post("/aghu/{numero}/ocorrencias")
+async def decidir_ocorrencia(numero: str, dados: DecisaoOcorrencia, request: Request,
+                             usuario: dict = Depends(auth_handler.decode_token),
+                             provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider),
+                             aghu: AghuSolicitacaoProviderInterface = Depends(get_aghu_solicitacao_provider)) -> dict:
+    """Registra uma ocorrência ou uma decisão sobre ocorrência anterior."""
+    return await ocorrencia_controller.registrar(numero, dados.situacao, dados.motivo, dados.explicacao, dados.ocorrencia_id,
+                                                usuario, _ip(request), provider, aghu)

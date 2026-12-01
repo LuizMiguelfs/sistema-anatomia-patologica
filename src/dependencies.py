@@ -1,5 +1,5 @@
 from typing import Callable
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import settings
@@ -78,10 +78,11 @@ from .providers.implementations.aghu_solicitacao_postgres_provider import AghuSo
 
 
 def get_solicitacao_provider(
+    request: Request,
     session: AsyncSession = Depends(get_app_db_session),
 ) -> SolicitacaoProviderInterface:
     """Provedor das solicitações (banco local da aplicação)."""
-    return SolicitacaoSqliteProvider(session=session)
+    return SolicitacaoSqliteProvider(session=session, escrita=request.method in {"POST", "PUT", "PATCH"})
 
 
 from .providers.implementations.aghu_solicitacao_simulado_provider import AghuSolicitacaoSimuladoProvider

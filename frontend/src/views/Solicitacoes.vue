@@ -23,8 +23,6 @@
       </router-link>
     </nav>
 
-
-
       <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-sm text-gray-600">{{ descricaoAba }}</p>
         <Button v-if="auth.role === 'RECEPCAO' && situacao === 'NAO_RETIRADO'" variant="primary" @click="abrirModalAghu">
@@ -109,7 +107,7 @@
               <td v-if="estacaoAutenticada" class="px-3 py-3 text-right">
                 <Button v-if="situacao === 'NAO_RETIRADO'" variant="primary" @click="pedirConfirmacao(s, 'retirar')">Confirmar retirada</Button>
                 <Button v-else-if="situacao === 'RETIRADO'" variant="default" @click="pedirConfirmacao(s, 'desfazer')">Desfazer</Button>
-                <Button v-else-if="situacao === 'TODAS'" variant="default" @click="abrirHistorico(s.id)">Material e histórico</Button>
+                <Button v-else-if="situacao === 'TODAS'" variant="default" @click="abrirHistorico(s)">Material e histórico</Button>
                 <Button v-else variant="default" @click="abrirArquivo(s.id)">Histórico e laudos</Button>
               </td>
             </tr>
@@ -134,7 +132,8 @@
       <ul v-if="cassetes.length" class="mb-4 text-sm" aria-label="Cassetes da macroscopia">
         <li v-for="(c, i) in cassetes" :key="i">Cassete {{ c.identificacao || 'sem identificação' }} · {{ c.descricao }}</li>
       </ul>
-      <LinhaDoTempo v-if="historicoId" :solicitacao-id="historicoId" />
+      <OcorrenciasExame v-if="historicoId && exameHistorico" :key="historicoId" :numero="exameHistorico.solicitacao_aghu" @alterado="revisaoHistorico++; pesquisar(pagina)" />
+      <LinhaDoTempo v-if="historicoId" :solicitacao-id="historicoId" :versao="revisaoHistorico" />
     </Modal>
     <!-- Abrir solicitação do AGHU (Recepção) -->
     <Modal :show="modalAghu" largura="xl" @close="fecharModalAghu">
@@ -154,6 +153,8 @@
         <p v-if="erroAghu" class="rounded bg-red-50 p-3 text-red-700" role="alert">{{ erroAghu }}</p>
 
         <template v-if="previa">
+          <OcorrenciasExame :key="previa.solicitacao_aghu" :numero="previa.solicitacao_aghu" @bloqueio="bloqueioTriagem = $event" @alterado="revisaoHistorico++" />
+          <LinhaDoTempo :recurso-triagem="String(previa.solicitacao_aghu)" :versao="revisaoHistorico" />
           <div class="grid grid-cols-2 gap-x-4 gap-y-1 rounded border border-gray-200 bg-gray-50 p-3 md:grid-cols-3">
             <p><span class="text-gray-500">Solicitação AGHU:</span> <span class="font-mono">{{ previa.solicitacao_aghu }}</span></p>
             <p>
@@ -217,7 +218,7 @@
       </div>
       <template #footer>
         <Button variant="default" @click="fecharModalAghu">Fechar</Button>
-        <Button variant="primary" :disabled="!podeAbrir(previa)" :loading="abrindo" @click="confirmarAbertura">Abrir no SAP</Button>
+        <Button variant="primary" :disabled="bloqueioTriagem || !podeAbrir(previa)" :loading="abrindo" @click="confirmarAbertura">Abrir no SAP</Button>
       </template>
     </Modal>
 
@@ -270,6 +271,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import Button from '../components/Button.vue';
+import OcorrenciasExame from '../components/OcorrenciasExame.vue';
 import Modal from '../components/Modal.vue';
 import LinhaDoTempo from '../components/LinhaDoTempo.vue';
 import { consultarLaudos, type HistoricoLaudo } from '../services/laudos';
@@ -294,7 +296,7 @@ const auth = useAuthStore();
 const situacao = computed(() => String(route.meta.situacao || 'NAO_RETIRADO'));
 // A ação pode ser iniciada de qualquer estação autenticada; o backend reautentica o profissional Recepção.
 const estacaoAutenticada = computed(() => auth.isAuthenticated);
-const colunas = computed(() => 7 + (situacao.value === 'RETIRADO' ? 1 : 0) + (estacaoAutenticada.value ? 1 : 0));
+const colunas = computed(() => 7 + (situacao.value === 'TODAS' ? 2 : situacao.value === 'RETIRADO' ? 1 : 0) + (estacaoAutenticada.value ? 1 : 0));
 const descricaoAba = computed(() => situacao.value === 'TODAS' ? 'Localize o exame em qualquer etapa pelo código interno, número AGHU ou prontuário.' : situacao.value === 'RETIRADO'
   ? 'Solicitações cujo material já saiu da recepção, da retirada mais recente para a mais antiga.'
   : situacao.value === 'ARQUIVADO'
@@ -317,7 +319,11 @@ const historicoId = ref<number | null>(null);
 const amostras = ref<SolicitacaoAberta['amostras']>([]);
 const cassetes = ref<NonNullable<SolicitacaoAberta['cassetes']>>([]);
 const erroMaterial = ref('');
-async function abrirHistorico(id: number): Promise<void> {
+const exameHistorico = ref<SolicitacaoExame | null>(null);
+const revisaoHistorico = ref(0);
+async function abrirHistorico(exame: SolicitacaoExame): Promise<void> {
+  const id = exame.id;
+  exameHistorico.value = exame;
   historicoId.value = id;
   amostras.value = [];
   cassetes.value = [];
@@ -405,6 +411,7 @@ async function confirmar(): Promise<void> {
 // --- Abrir solicitação do AGHU (Recepção) ---------------------------------
 const modalAghu = ref(false);
 const numeroAghu = ref('');
+const bloqueioTriagem = ref(true);
 const previa = ref<PreviaAghu | null>(null);
 const erroAghu = ref('');
 const consultando = ref(false);
@@ -416,6 +423,7 @@ function abrirModalAghu(): void {
   erro.value = '';
   numeroAghu.value = '';
   previa.value = null;
+  bloqueioTriagem.value = true;
   erroAghu.value = '';
   modalAghu.value = true;
 }
@@ -429,6 +437,7 @@ function fecharModalAghu(): void {
 async function consultarAghu(): Promise<void> {
   const numero = numeroAghu.value.trim();
   previa.value = null;
+  bloqueioTriagem.value = true;
   erroAghu.value = '';
   if (!/^\d+$/.test(numero)) {
     erroAghu.value = 'Informe o número da solicitação (só dígitos).';

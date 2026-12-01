@@ -174,5 +174,5 @@ def test_indicadores_contam_so_o_que_o_fluxo_registra(api):
 
     # O que o fluxo não registra continua "Não medido" (null), nunca zero.
     gerencial = dados["gerencial"]
-    assert all(valor is None for valor in gerencial.values()), gerencial
-    assert "Não mensurado" in dados["criterios"]["total_inconsistencias"]
+    assert gerencial["total_inconsistencias"] == gerencial["total_rejeicoes"] == 0
+    assert gerencial["total_erros_transcricao"] is None

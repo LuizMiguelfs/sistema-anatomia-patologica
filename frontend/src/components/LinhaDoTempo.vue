@@ -12,7 +12,7 @@
       :aria-expanded="aberta"
       @click="aberta = !aberta"
     >
-      <span>Histórico da solicitação<span v-if="itens.length" class="font-normal text-gray-500"> · {{ itens.length }} registro(s)</span></span>
+      <span>{{ recursoTriagem ? 'Histórico anterior à abertura' : 'Histórico da solicitação' }}<span v-if="itens.length" class="font-normal text-gray-500"> · {{ itens.length }} registro(s)</span></span>
       <ChevronDownIcon class="h-4 w-4 transition-transform" :class="aberta ? 'rotate-180' : ''" />
     </button>
 
@@ -42,7 +42,8 @@ import { listarHistorico, montarLinhaDoTempo, type ItemLinhaDoTempo } from '../s
 import { formatarDataHora, mensagemErro } from '../services/solicitacoes';
 
 const props = defineProps({
-  solicitacaoId: { type: Number, required: true },
+  solicitacaoId: { type: Number, default: 0 },
+  recursoTriagem: { type: String, default: '' },
   versao: { type: Number, default: 0 },
 });
 
@@ -60,7 +61,7 @@ async function carregar(): Promise<void> {
   carregando.value = true;
   erro.value = '';
   try {
-    const pagina = await listarHistorico(props.solicitacaoId);
+    const pagina = await listarHistorico(props.solicitacaoId, props.recursoTriagem);
     if (id !== requisicao) return;
     itens.value = montarLinhaDoTempo(pagina.itens);
     total.value = pagina.total;
@@ -71,5 +72,5 @@ async function carregar(): Promise<void> {
   }
 }
 
-watch(() => [props.solicitacaoId, props.versao], carregar, { immediate: true });
+watch(() => [props.solicitacaoId, props.recursoTriagem, props.versao], carregar, { immediate: true });
 </script>

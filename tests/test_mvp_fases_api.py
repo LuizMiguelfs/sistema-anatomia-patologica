@@ -311,6 +311,68 @@ def test_localizacao_e_atribuicao_macro(api):
         assert client.get("/api/fases/MACROSCOPIA/fila", params={"responsavel": login}, headers=LAB).json()["total"] == total
 
 
+def test_recusa_reapresentacao_e_cancelamento_antes_do_aceite(api, monkeypatch):
+    """Triagem não cria exame nem consome código, e o histórico acompanha a abertura."""
+    client, db, _ = api
+    for numero in ("104", "105", "106"):
+        monkeypatch.setitem(SOLICITACOES, numero, SOLICITACOES["101"])
+
+    def abrir(numero):
+        return client.post("/api/solicitacoes", json={"solicitacao_aghu": numero}, headers=REC)
+
+    def decidir(numero, situacao, ocorrencia=None, perfil=REC):
+        return client.post(f"/api/solicitacoes/aghu/{numero}/ocorrencias", headers=perfil,
+                           json={"situacao": situacao, "motivo": "Identificação do material", "ocorrencia_id": ocorrencia})
+
+    assert decidir("104", "RECUSADA", perfil=LAB).status_code == 403
+    for numero in ("104", "105"):
+        r = decidir(numero, "RECUSADA")
+        assert r.is_success, r.text
+        ocorrencia = r.json()["itens"][0]["id"]
+        assert abrir(numero).status_code == 409
+        with sqlite3.connect(db) as conn:
+            assert conn.execute("SELECT COUNT(*) FROM solicitacoes_exame WHERE solicitacao_aghu=?", (numero,)).fetchone() == (0,)
+        if numero == "104":
+            assert decidir(numero, "REAPRESENTADA", ocorrencia).is_success
+            exame = abrir(numero)
+            assert exame.status_code == 201, exame.text
+            assert exame.json()["identificador_interno"] == "HP-0003/26"
+            recurso = "solicitacao:" + str(exame.json()["id"])
+            historico = client.get("/api/auditoria/historico", headers=LAB, params={"recurso": recurso}).json()["itens"]
+            assert {i["acao"] for i in historico} == {"OCORRENCIA_RECUSADA", "OCORRENCIA_REAPRESENTADA", "ABRIR_SOLICITACAO"}
+            assert all(i["usuario"] == "ana.recepcao" and i["created_at"] for i in historico)
+        else:
+            assert decidir(numero, "CANCELADA", ocorrencia).is_success
+            assert decidir(numero, "REAPRESENTADA", ocorrencia).status_code == 409
+            assert abrir("000105").status_code == 409
+            assert abrir("106").status_code == 201
+
+
+@pytest.mark.parametrize("decisao", ["DEVOLVIDA", "CANCELADA", "RESOLVIDA"])
+def test_ocorrencia_de_exame_aberto(api, decisao):
+    """Exige motivo e pendência para devolver, preserva consulta e impede avanço."""
+    client, _, ids = api
+    url = "/api/solicitacoes/aghu/101/ocorrencias"
+    retirar = f"/api/solicitacoes/{ids['101']}/retirar"
+    credencial = {"username": "ana.recepcao", "password": "admin"}
+    assert client.post(url, headers=REC, json={"situacao": decisao, "motivo": "Divergência"}).status_code == 409
+    assert client.post(url, headers=REC, json={"situacao": "ABERTA", "motivo": "  "}).status_code == 422
+    aberta = client.post(url, headers=REC, json={"situacao": "ABERTA", "motivo": "Identificação divergente"})
+    assert aberta.is_success, aberta.text
+    assert client.post(retirar, headers=REC, json=credencial).status_code == 409
+    corpo = {"ocorrencia_id": aberta.json()["itens"][0]["id"], "situacao": decisao, "motivo": "Conferência da etiqueta"}
+    assert client.post(url, headers=REC, json=corpo).is_success
+    assert client.post(url, headers=REC, json=corpo).status_code in {403, 409}
+    if decisao == "RESOLVIDA":
+        assert client.post(retirar, headers=REC, json=credencial).is_success
+    else:
+        assert client.post(retirar, headers=REC, json=credencial).status_code == 409
+        assert _nao_retirados(client, busca="101")["total"] == 0
+        itens = client.get("/api/solicitacoes", params={"situacao": "TODAS", "busca": "101"}, headers=LAB).json()["items"]
+        assert itens[0]["status"] == decisao
+        assert client.post("/api/solicitacoes", headers=REC, json={"solicitacao_aghu": "101"}).status_code == 409
+
+
 def test_posse_confirmada_na_fase(api):
     """A retirada identifica o portador, que pode passar o exame ao profissional da fase."""
     client, _, ids = api

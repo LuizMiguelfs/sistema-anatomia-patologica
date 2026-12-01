@@ -47,7 +47,9 @@ O banco AGHU não é migrado pelo Alembic local. Em produção, o usuário de co
 - `solicitacoes_exame` guarda também a etapa atual (`etapa_atual`), o status derivado dela (`EM_ANDAMENTO` ou `ARQUIVADO`), `urgente` (Congelação é sempre urgente) e a retirada da Recepção (`retirado_em`, `retirado_por`). A solicitação só entra no SAP depois de recebida no AGHU.
 - `solicitacao_fases`: um registro por solicitação e fase (`UNIQUE(solicitacao_id, etapa)`), com os campos do formulário em JSON (`dados`), `situacao` (`RASCUNHO` ao salvar, `CONCLUIDA` ao concluir), quem salvou e quando, quem concluiu e quando. Concluída, a fase pode ser editada por 6 dias.
 - `solicitacao_movimentacoes` (append-only) registra cada passagem: `ABERTURA`, `RETIRADA`, `DESFAZER_RETIRADA`, `CONCLUSAO`, `ENCAMINHAMENTO`, `RETORNO` e `SINCRONIZACAO_AGHU`, com etapa de origem, destino, motivo, usuário e data.
-- `solicitacao_inconformidades` existe no esquema, mas o MVP ainda não tem onde registrar inconformidades; a devolução da solicitação é feita no AGHU (RN-06).
+- A triagem identifica a ocorrência em `solicitacao_inconformidades` por `numero_aghu`. Antes da abertura, `solicitacao_id` é nulo. A recusa bloqueia o aceite até a reapresentação justificada. O cancelamento exige outro número no AGHU. Na abertura, o SAP vincula as ocorrências anteriores ao exame na mesma transação.
+- Depois da abertura, uma ocorrência aberta impede avanço até a resolução. A Recepção pode devolver ou cancelar um exame com não conformidade. O exame encerrado continua consultável. O SAP registra o autor, o motivo e a data de cada decisão na auditoria e mantém o AGHU somente para leitura.
+- Em Macroscopia, a atribuição registra o login do residente ativo em `solicitacoes_exame.responsavel`. O histórico preserva as transferências quando o material muda de etapa.
 - **Trilha de auditoria:** eventos novos usam o recurso `solicitacao:<id>` e os códigos `ABRIR_SOLICITACAO`, `ENCAMINHAR_SOLICITACAO` e `RETORNAR_SOLICITACAO`. Registros anteriores à renomeação continuam como `caso:<id>` e `ABRIR_CASO` etc. (a trilha é imutável); o histórico de uma solicitação mostra os dois.
 
 ## CSV do AGHU (`vw_solicitacao`)
