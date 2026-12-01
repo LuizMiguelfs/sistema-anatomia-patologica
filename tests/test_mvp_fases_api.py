@@ -120,9 +120,9 @@ def test_retirar_so_recepcao_e_desfazer(api):
     assert _nao_retirados(client)["total"] == 3
 
     # Depois que a fase seguinte salva algo, não dá mais para desfazer.
-    client.post(f"/api/solicitacoes/{ids['101']}/retirar", headers=REC)
+    client.post(f"/api/solicitacoes/{ids['101']}/retirar", json={"username": "ana.recepcao", "password": "admin"}, headers=REC)
     client.put(f"/api/fases/MACROSCOPIA/solicitacoes/{ids['101']}", json={"dados": {"observacoes": "rascunho"}}, headers=RES)
-    assert client.post(f"/api/solicitacoes/{ids['101']}/desfazer-retirada", headers=REC).status_code == 409
+    assert client.post(f"/api/solicitacoes/{ids['101']}/desfazer-retirada", json={"username": "ana.recepcao", "password": "admin"}, headers=REC).status_code == 409
 
 
 def test_fila_mostra_so_a_fase_atual(api):
@@ -292,3 +292,35 @@ def test_concluir_sem_obrigatorios_nao_avanca(api):
     detalhe = client.get(f"/api/solicitacoes/{sid}", headers=RES).json()
     assert detalhe["etapa_atual"] == "MACROSCOPIA"
     assert client.post(f"/api/solicitacoes/{sid}/concluir-etapa", headers=RES).status_code in (404, 405)
+
+def test_localizacao_e_atribuicao_macro(api):
+    """Os três códigos encontram o material, o retirante e o residente atribuído."""
+    client, _, ids = api
+    url = f"/api/fases/MACROSCOPIA/solicitacoes/{ids['101']}/responsavel"
+    assert client.put(url, json={"login": "caio.res"}, headers=RES).status_code == 409
+    credencial = {"username": "ana.recepcao", "password": "admin"}
+    assert client.post(f"/api/solicitacoes/{ids['101']}/retirar", json=credencial, headers=REC).is_success
+    assert client.put(url, json={"login": "caio.res"}, headers=LAB).status_code == 403
+    assert client.put(url, json={"login": "bia.lab"}, headers=RES).status_code == 409
+    assert client.put(url, json={"login": "caio.res"}, headers=RES).is_success
+    for codigo in ("101", "hp-0001/26", "11110001"):
+        item, = client.get("/api/solicitacoes", params={"situacao": "TODAS", "busca": codigo}, headers=LAB).json()["items"]
+        assert (item["responsavel"], item["retirado_por"]) == ("caio.res", "ana.recepcao")
+        assert item["etapa_atual"] == "MACROSCOPIA" and "Biópsia A" in item["descricao_amostras"]
+    for login, total in (("caio.res", 1), ("outro", 0)):
+        assert client.get("/api/fases/MACROSCOPIA/fila", params={"responsavel": login}, headers=LAB).json()["total"] == total
+
+
+def test_posse_confirmada_na_fase(api):
+    """A retirada identifica o portador, que pode passar o exame ao profissional da fase."""
+    client, _, ids = api
+    exame_id = ids["102"]
+    consulta = {"situacao": "TODAS", "busca": "102"}
+    assert client.get("/api/solicitacoes", params=consulta, headers=LAB).json()["items"][0]["responsavel"] == "ana.recepcao"
+    credencial = {"username": "ana.recepcao", "password": "admin"}
+    assert client.post(f"/api/solicitacoes/{exame_id}/retirar", headers=LAB, json=credencial).is_success
+    url = f"/api/fases/CONGELACAO/solicitacoes/{exame_id}/responsavel"
+    assert client.put(url, headers=RES, json={"login": "dora.pat"}).status_code == 403
+    assert client.put(url, headers=RES, json={"login": "caio.res"}).is_success
+    exame = client.get("/api/solicitacoes", params=consulta, headers=LAB).json()["items"][0]
+    assert exame["responsavel"] == "caio.res" and exame["retirado_por"] == "ana.recepcao"

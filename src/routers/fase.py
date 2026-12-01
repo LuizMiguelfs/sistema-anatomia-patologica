@@ -45,6 +45,7 @@ class ItemFila(BaseModel):
     concluido_em: Optional[str] = None
     concluido_por: Optional[str] = None
     editavel_ate: Optional[str] = None
+    responsavel: Optional[str] = None
     qtd_amostras: int
     descricao_amostras: Optional[str] = None
 
@@ -72,13 +73,14 @@ async def formularios() -> List[Dict[str, Any]]:
 async def fila(
     etapa: str,
     tipo_exame: Optional[str] = None,
+    responsavel: Optional[str] = Query(None, max_length=128),
     busca: Optional[str] = Query(None, max_length=40, description="Prontuário, código AGHU ou código interno"),
     pagina: int = Query(1, ge=1),
     limite: int = Query(50, ge=1, le=100),
     provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider),
 ) -> Dict[str, Any]:
     """Pendentes da fase e concluídas recentes ainda editáveis."""
-    return await fase_controller.listar_fila(etapa, {"tipo_exame": tipo_exame, "busca": busca}, pagina, limite, provider)
+    return await fase_controller.listar_fila(etapa, {"tipo_exame": tipo_exame, "busca": busca, "responsavel": responsavel}, pagina, limite, provider)
 
 
 @router.get("/{etapa}/solicitacoes/{solicitacao_id}")
@@ -116,3 +118,16 @@ async def concluir(
 ) -> Dict[str, Any]:
     """Concluído: exige os obrigatórios e envia a solicitação para a próxima fase."""
     return await fase_controller.concluir_fase(etapa, solicitacao_id, corpo.dados, usuario, _ip(request), provider)
+
+
+class AtribuicaoIn(BaseModel):
+    """Login local do responsável pela macroscopia."""
+    login: str = Field(min_length=1, max_length=128)
+
+
+@router.put("/{etapa}/solicitacoes/{solicitacao_id}/responsavel", status_code=204)
+async def atribuir_responsavel(etapa: str, solicitacao_id: int, corpo: AtribuicaoIn, request: Request,
+                        usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
+                        provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider)) -> None:
+    """Registra quem está com o exame na fase atual."""
+    await fase_controller.atribuir_responsavel(etapa, solicitacao_id, corpo.login, usuario, _ip(request), provider)

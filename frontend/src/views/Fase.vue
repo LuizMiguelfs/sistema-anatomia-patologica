@@ -10,7 +10,7 @@
 <template>
   <div class="space-y-5">
     <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-gray-600">
-      <span><strong class="text-gray-800">{{ pendentes }}</strong> pendente(s) nesta fase</span>
+      <span><strong class="text-gray-800">{{ pendentes }}</strong> pendente(s) nesta página</span>
       <span v-if="definicao">Edita: <strong class="text-gray-800">{{ quemEdita }}</strong></span>
       <span v-if="definicao">Conclui: <strong class="text-gray-800">{{ quemConclui }}</strong></span>
     </div>
@@ -21,14 +21,15 @@
         v-model="filtros.busca"
         class="rounded border p-2 text-sm md:col-span-6"
         placeholder="Prontuário, código AGHU ou código interno"
-        @keyup.enter="carregar"
+        @keyup.enter="buscarPagina(1)"
       />
+      <input v-if="etapa === 'MACROSCOPIA'" v-model.trim="filtros.responsavel" aria-label="Filtrar por responsável" placeholder="Login do responsável" class="rounded border p-2 text-sm md:col-span-4" @keyup.enter="buscarPagina(1)" />
       <select v-model="filtros.tipo_exame" class="rounded border p-2 text-sm md:col-span-4" aria-label="Tipo de exame">
         <option value="">Todos os tipos de exame</option>
         <option v-for="t in TIPOS_EXAME" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
       </select>
       <div class="flex gap-2 md:col-span-2">
-        <Button variant="primary" :loading="carregando" @click="carregar">Buscar</Button>
+        <Button variant="primary" :loading="carregando" @click="buscarPagina(1)">Buscar</Button>
       </div>
     </div>
 
@@ -80,11 +81,25 @@
               <template v-else>concluída em {{ formatarDataHora(item.concluido_em) }}</template>
             </td>
             <td class="px-3 py-3 text-right">
+              <template v-if="item.pendente">
+                <p>{{ item.responsavel || 'Sem responsável atribuído' }}</p>
+                <form v-if="etapa === 'MACROSCOPIA' && auth.role === 'RESIDENTE'" class="my-2 flex gap-2" @submit.prevent="atribuir(item.id)">
+                  <input v-model.trim="destinos[item.id]" required aria-label="Login do residente" placeholder="Login do residente" class="rounded border px-2" />
+                  <button class="text-paper-primary">Atribuir</button>
+                </form>
+                <button v-else-if="auth.role && definicao?.salvar.includes(auth.role) && auth.user?.username && item.responsavel !== auth.user.username"
+                  class="text-paper-primary" @click="atribuir(item.id, auth.user.username)">Assumir exame</button>
+              </template>
               <Button variant="primary" @click="abrir(item.id)">Abrir</Button>
             </td>
           </tr>
         </tbody>
       </table>
+    </div>
+    <div v-if="total > limite" class="flex items-center justify-between text-sm">
+      <Button :disabled="pagina === 1 || carregando" @click="buscarPagina(pagina - 1)">Anterior</Button>
+      <span>Página {{ pagina }} de {{ Math.ceil(total / limite) }}</span>
+      <Button :disabled="pagina * limite >= total || carregando" @click="buscarPagina(pagina + 1)">Próxima</Button>
     </div>
     <p class="text-xs text-gray-500">
       Concluídas ficam nesta lista por {{ definicao?.dias_edicao_apos_conclusao ?? 6 }} dias para edição e depois saem.
@@ -104,12 +119,24 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import api from '../services/api';
+import { useAuthStore } from '../stores/auth';
 import Button from '../components/Button.vue';
 import FormularioFase from '../components/FormularioFase.vue';
 import type { DefinicaoFase, ItemFila } from '../services/fases';
 import { listarFases, listarFila } from '../services/fases';
 import { TIPOS_EXAME, formatarDataHora, mensagemErro } from '../services/solicitacoes';
 import { rotuloPerfil } from '../services/usuarios';
+
+const auth = useAuthStore();
+const destinos = reactive<Record<number, string>>({});
+async function atribuir(id: number, login = destinos[id]): Promise<void> {
+  try {
+    await api.put(`/api/fases/${etapa.value}/solicitacoes/${id}/responsavel`, { login });
+    destinos[id] = '';
+    await carregar();
+  } catch (e) { erro.value = mensagemErro(e); }
+}
 
 const route = useRoute();
 const etapa = computed(() => String(route.meta.etapa || ''));
@@ -119,8 +146,16 @@ const definicao = computed(() => definicoes.value.find((d) => d.etapa === etapa.
 const quemEdita = computed(() => (definicao.value?.salvar ?? []).map(rotuloPerfil).join(', '));
 const quemConclui = computed(() => (definicao.value?.concluir ?? []).map(rotuloPerfil).join(', '));
 
-const filtros = reactive({ busca: '', tipo_exame: '' });
+const filtros = reactive({ busca: '', tipo_exame: '', responsavel: '' });
 const itens = ref<ItemFila[]>([]);
+const limite = 100;
+const pagina = ref(1);
+const total = ref(0);
+let consulta = 0;
+function buscarPagina(numero: number) {
+  pagina.value = numero;
+  carregar();
+}
 const carregando = ref(false);
 const erro = ref('');
 const solicitacaoAberta = ref<number | null>(null);
@@ -129,15 +164,20 @@ const pendentes = computed(() => itens.value.filter((i) => i.pendente).length);
 /** Carrega a fila da fase com os filtros. */
 async function carregar(): Promise<void> {
   if (!etapa.value) return;
+  const atual = ++consulta;
   carregando.value = true;
   erro.value = '';
   try {
     if (!definicoes.value.length) definicoes.value = await listarFases();
-    itens.value = (await listarFila(etapa.value, filtros, 1, 100)).items;
+    if (atual !== consulta) return;
+    const resultado = await listarFila(etapa.value, filtros, pagina.value, limite);
+    if (atual !== consulta) return;
+    itens.value = resultado.items;
+    total.value = resultado.total;
   } catch (e) {
-    erro.value = mensagemErro(e, 'Não foi possível carregar a fila.');
+    if (atual === consulta) erro.value = mensagemErro(e, 'Não foi possível carregar a fila.');
   } finally {
-    carregando.value = false;
+    if (atual === consulta) carregando.value = false;
   }
 }
 
@@ -148,7 +188,7 @@ function abrir(id: number): void {
 
 watch(etapa, () => {
   solicitacaoAberta.value = null;
-  Object.assign(filtros, { busca: '', tipo_exame: '' });
-  carregar();
+  Object.assign(filtros, { busca: '', tipo_exame: '', responsavel: '' });
+  buscarPagina(1);
 }, { immediate: true });
 </script>

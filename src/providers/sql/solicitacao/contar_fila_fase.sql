@@ -13,6 +13,7 @@ SELECT c.id, c.identificador_interno, c.solicitacao_aghu, c.paciente_nome, c.pro
  WHERE c.ativo = 1
    AND (   (c.etapa_atual = :etapa AND c.status <> 'ARQUIVADO')
         OR (f.situacao = 'CONCLUIDA' AND f.concluido_em >= :concluidas_desde AND c.etapa_atual <> :etapa))
+   AND (:responsavel IS NULL OR c.responsavel = :responsavel COLLATE NOCASE)
    AND (:tipo_exame IS NULL OR c.tipo_exame = :tipo_exame)
    AND (:busca IS NULL
         OR c.solicitacao_aghu = :busca

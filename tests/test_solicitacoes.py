@@ -114,7 +114,7 @@ class FakeProvider:
     async def marcar_retirada(self, solicitacao_id, etapa, status, usuario, agora):
         self.solicitacoes[solicitacao_id].update(etapa_atual=etapa, status=status, retirado_em=agora, retirado_por=usuario)
 
-    async def desfazer_retirada(self, solicitacao_id, status, agora):
+    async def desfazer_retirada(self, solicitacao_id, status, agora, usuario):
         self.solicitacoes[solicitacao_id].update(etapa_atual="RECEPCAO", status=status, retirado_em=None, retirado_por=None)
 
     async def buscar_fase(self, solicitacao_id, etapa):

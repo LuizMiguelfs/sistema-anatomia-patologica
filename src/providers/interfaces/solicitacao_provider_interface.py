@@ -23,6 +23,10 @@ class SolicitacaoProviderInterface(ABC):
 
     session: AsyncSession
 
+    async def atribuir_responsavel(self, solicitacao_id: int, login: str, anterior: Optional[str], etapa: str, perfil: str) -> bool:
+        """Atribui a um profissional ativo se a fase e a atribuição ainda conferem."""
+        raise NotImplementedError
+
     @abstractmethod
     async def commit(self) -> None:
         """Confirma a transação."""
@@ -119,7 +123,7 @@ class SolicitacaoProviderInterface(ABC):
         """Registra a retirada da recepção e a nova etapa da solicitação."""
 
     @abstractmethod
-    async def desfazer_retirada(self, solicitacao_id: int, status: str, agora: str) -> None:
+    async def desfazer_retirada(self, solicitacao_id: int, status: str, agora: str, usuario: str) -> None:
         """Desfaz a retirada: a solicitação volta à etapa RECEPCAO."""
 
     @abstractmethod

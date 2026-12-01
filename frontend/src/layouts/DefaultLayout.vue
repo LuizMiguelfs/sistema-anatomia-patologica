@@ -156,6 +156,7 @@ const GRUPOS_MENU = [
     titulo: 'Solicitações de Exames',
     itens: [
       { to: '/solicitacoes/nao-retirados', rotulo: 'Não retirados', icone: InboxIcon },
+      { to: '/solicitacoes/localizar', rotulo: 'Localizar exame', icone: InboxIcon },
       { to: '/solicitacoes/retirados', rotulo: 'Retirados', icone: InboxArrowDownIcon },
       { to: '/solicitacoes/arquivados', rotulo: 'Arquivados', icone: ArchiveBoxIcon },
       { to: '/revisoes', rotulo: 'Revisão e liberação', icone: DocumentMagnifyingGlassIcon },

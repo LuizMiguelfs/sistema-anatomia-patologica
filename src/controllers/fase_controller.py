@@ -83,6 +83,7 @@ async def listar_fila(
     pagina = max(pagina, 1)
     limite = min(max(limite, 1), 100)
     limpos = normalizar_filtros_busca(filtros)
+    limpos["responsavel"] = (filtros.get("responsavel") or "").strip() or None
     desde = _limite_edicao().isoformat()
     itens = await provider.listar_fila(fase["etapa"], limpos, desde, limite, (pagina - 1) * limite)
     total = await provider.contar_fila(fase["etapa"], limpos, desde)
@@ -319,3 +320,27 @@ async def concluir_fase(
         logger.error("Falha em %s: %s", "CONCLUIR_FASE", erro.__class__.__name__)
         raise
     return await obter_fase(fase["etapa"], solicitacao_id, usuario, provider)
+
+async def atribuir_responsavel(etapa: str, solicitacao_id: int, login: str, usuario: Dict[str, Any], ip: Optional[str],
+                        provider: SolicitacaoProviderInterface) -> None:
+    """Na macro, permite transferir a outro residente. Nas demais fases, o profissional confirma a própria posse."""
+    fase = _fase_ou_404(etapa)
+    etapa = fase["etapa"]
+    perfil = _perfil(usuario)
+    login = login.strip().lower()
+    if perfil not in fase["salvar"] or (etapa != "MACROSCOPIA" and login != _login(usuario)):
+        raise HTTPException(403, "Seu perfil não pode confirmar esta atribuição na fase.")
+    exame = await _solicitacao_ou_404(provider, solicitacao_id)
+    try:
+        if not await provider.atribuir_responsavel(solicitacao_id, login, exame.get("responsavel"), etapa, perfil):
+            raise HTTPException(409, "Confira o login do profissional ativo e atualize a fila da fase.")
+        await _gravar(provider, usuario=usuario, ip=ip, acao="ATRIBUIR_MACRO" if etapa == "MACROSCOPIA" else "ASSUMIR_EXAME", solicitacao_id=solicitacao_id,
+                      anteriores={"responsavel": exame.get("responsavel")}, novos={"responsavel": login})
+        await provider.inserir_movimentacao({
+            "solicitacao_id": solicitacao_id, "tipo": "ATRIBUICAO", "etapa_origem": etapa,
+            "etapa_destino": None, "motivo": f"Responsável: {login}", "usuario": _login(usuario), "agora": _agora(),
+        })
+        await provider.commit()
+    except Exception:
+        await provider.rollback()
+        raise

@@ -126,8 +126,8 @@ def _ate_revisao(client: TestClient, sid: int):
     assert _retirar(client, sid, LAB).status_code == 200
     base = f"/api/fases/MACROSCOPIA/solicitacoes/{sid}/concluir"
     r = client.post(base, headers=RES, json={"dados": {
-        "descricao_macroscopica": "Descrição fictícia", "qtd_fragmentos": 1,
-        "qtd_cassetes": 1, "laudo_macroscopico": "Macroscopia fictícia"}})
+        "descricao_macroscopica": "Descrição fictícia", "cassetes": [
+            {"identificacao": "A1", "descricao": "Fragmento", "fragmentos": 1, "fragmentos_varios": False}], "laudo_macroscopico": "Macroscopia fictícia"}})
     assert r.status_code == 200, r.text
     r = client.post(f"/api/fases/PROCESSAMENTO/solicitacoes/{sid}/concluir", headers=LAB, json={"dados": {
         "inicio": "Histotécnico", "qtd_blocos": 1, "qtd_laminas": 1}})
@@ -214,7 +214,7 @@ def test_t04_sql_nao_desfaz_apos_inicio_da_fase(cenario):
             (sid, 'MACROSCOPIA', '{}', 'RASCUNHO', 'caio.res', datetime.now(timezone.utc).isoformat()),
         )
         resposta = con.execute(sql, {
-            'solicitacao_id': sid, 'status': 'EM_ANDAMENTO',
+            'solicitacao_id': sid, 'status': 'EM_ANDAMENTO', 'usuario': 'ana.recepcao',
             'agora': datetime.now(timezone.utc).isoformat(),
         })
         assert resposta.rowcount == 0

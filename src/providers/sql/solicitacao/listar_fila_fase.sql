@@ -2,7 +2,7 @@
 -- abaixo, as concluídas nos últimos dias, ainda editáveis (conclusão mais recente primeiro).
 SELECT * FROM (
 SELECT c.id, c.identificador_interno, c.solicitacao_aghu, c.paciente_nome, c.prontuario_aghu,
-       c.tipo_exame, c.etapa_atual, c.status, c.urgente, c.criado_em,
+       c.responsavel, c.tipo_exame, c.etapa_atual, c.status, c.urgente, c.criado_em,
        f.situacao AS situacao_fase, f.salvo_em, f.salvo_por, f.concluido_em, f.concluido_por,
        CASE WHEN c.etapa_atual = :etapa AND c.status <> 'ARQUIVADO' THEN 1 ELSE 0 END AS pendente,
        (SELECT MAX(m.criado_em) FROM solicitacao_movimentacoes m
@@ -15,6 +15,7 @@ SELECT c.id, c.identificador_interno, c.solicitacao_aghu, c.paciente_nome, c.pro
  WHERE c.ativo = 1
    AND (   (c.etapa_atual = :etapa AND c.status <> 'ARQUIVADO')
         OR (f.situacao = 'CONCLUIDA' AND f.concluido_em >= :concluidas_desde AND c.etapa_atual <> :etapa))
+   AND (:responsavel IS NULL OR c.responsavel = :responsavel COLLATE NOCASE)
    AND (:tipo_exame IS NULL OR c.tipo_exame = :tipo_exame)
    AND (:busca IS NULL
         OR c.solicitacao_aghu = :busca

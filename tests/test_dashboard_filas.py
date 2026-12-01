@@ -141,7 +141,7 @@ def test_indicadores_contam_so_o_que_o_fluxo_registra(api):
     (que o SAP ainda não registra) fica "Não medido" em vez de zero."""
     client, ids = api
     sid = ids["101"]  # HP
-    assert client.post(f"/api/solicitacoes/{sid}/retirar", headers=REC).status_code == 200
+    assert client.post(f"/api/solicitacoes/{sid}/retirar", json={"username": "ana.recepcao", "password": "admin"}, headers=REC).status_code == 200
     macro = {
         "descricao_macroscopica": "x",
         "cassetes": [{"identificacao": "A1", "descricao": "Fragmento", "fragmentos": 1, "fragmentos_varios": False}],
