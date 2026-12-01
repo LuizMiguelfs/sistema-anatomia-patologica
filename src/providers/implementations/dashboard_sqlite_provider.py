@@ -18,10 +18,10 @@ CRITERIOS: dict[str, str] = {
     "total_solicitacoes": "Todas as solicitações ativas do SAP desde o início do registro (sem filtro de período).",
     "solicitacoes_pendentes": "Solicitações ativas do SAP em andamento, independentemente de etapa ou idade.",
     "solicitacoes_atrasadas": (
-        "Solicitações não arquivadas em que o tempo corrido desde a entrada no SAP (recebida no AGHU) "
-        "supera o prazo em horas configurado para o tipo de exame. "
+        "Solicitações não arquivadas em que o tempo corrido desde a abertura no SAP (marco de abertura "
+        "aprovado: aceite da Recepção após a conferência) supera o prazo em horas configurado para o tipo de exame. "
         "Sem prazos para TODAS as solicitações pendentes, o número não é exibido. "
-        "Não representa o prazo clínico desde a coleta; validar marco inicial com a Chefia."
+        "Não conta a partir do pedido nem do recebimento no AGHU, nem representa o prazo clínico desde a coleta."
     ),
     "aguardando_complementacao": (
         "Solicitações encaminhadas a outra etapa para processamento complementar (IHQ, recorte, coloração "

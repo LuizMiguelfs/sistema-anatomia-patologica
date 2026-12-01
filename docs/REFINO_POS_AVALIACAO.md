@@ -58,9 +58,11 @@ O BPMN menciona peça oriunda do SUS ou HC e o documento de negócio prevê flux
 
 **SLA de exemplo não é SLA clínico.** Nenhum prazo foi inventado. No `.env`, `SAP_PRAZOS_EXAME_HORAS={}` por padrão. Quando a Chefia aprovar valores e o evento inicial, preencher JSON como `{"HP": 120, "CO": 3}` **apenas se esses números forem formalmente aprovados**; os números deste exemplo ilustram somente a sintaxe e não constituem recomendação de prazo.
 
-**Decisões pendentes obrigatórias:** (a) data inicial: recebimento físico, aceite da solicitação ou abertura do caso? (b) horas corridas ou úteis e feriados? (c) quais pausas contam, como IHQ/rede externa/pendência do solicitante? (d) exame de Congelação precisa SLA específico em minutos? (e) denominador e período dos casos? (f) como medir reemissão/correção de laudo e solicitações canceladas? (g) responsabilidade por aprovar/alterar prazos?
+**Decisão (a) tomada:** o marco inicial é a **abertura no SAP** (aceite da Recepção após a conferência, `solicitacoes_exame.criado_em`). Pedido e recebimento no AGHU ficam registrados à parte (`pedido_aghu_em`, `recebido_aghu_em`) e não substituem o marco.
 
-> Enquanto o marco temporal homologado não for abertura do caso, o indicador “Casos atrasados” é **apenas operacional** e não uma medida oficial de prazo do laboratório.
+**Decisões pendentes obrigatórias:** (b) horas corridas ou úteis e feriados? (c) quais pausas contam, como IHQ/rede externa/pendência do solicitante? (d) exame de Congelação precisa SLA específico em minutos? (e) denominador e período dos casos? (f) como medir reemissão/correção de laudo e solicitações canceladas? (g) responsabilidade por aprovar/alterar prazos?
+
+> O marco é a abertura no SAP. Enquanto os prazos por exame (b a g) não forem aprovados, o indicador “Casos atrasados” continua **apenas operacional** e não é uma medida oficial de prazo do laboratório.
 
 ## 4. Regra de conciliação AGHU ↔ SAP
 
@@ -131,7 +133,8 @@ flowchart TD
 - [x] Dashboard real distingue `0` e `null`; definições de todos os KPIs constam na UI.
 - [x] `pytest -q` em ambiente offline, `npm run build` e auditoria de arquitetura executados.
 - [ ] DBA homologa SQL de tipo e amostras e garante retorno consistente por tipo/solicitação.
-- [ ] Chefia aprova marco e duração por exame; documentar horário útil/feriados/suspensões.
+- [x] Marco de abertura definido: abertura no SAP.
+- [ ] Chefia aprova duração por exame; documentar horário útil/feriados/suspensões.
 - [ ] Teste integrado do **AGHU Slave real** com dados autorizados e identidade LGPD.
 - [ ] Migração Alembic verificada em cópia/backup real; plano de rollback e recuperação.
 - [ ] Homologação funcional do BPMN completo com perfis de cada raia.

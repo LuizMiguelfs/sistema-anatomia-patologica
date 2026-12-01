@@ -5,8 +5,9 @@ vi.mock('./api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 import api from './api';
 import type { PreviaAghu } from './solicitacoes';
 import {
-  TIPOS_EXAME, abrirSolicitacao, consultarSolicitacaoAghu, desfazerRetirada, formatarData, listarSolicitacoes,
-  marcarRetirado, mensagemErro, paramsDaBusca, podeAbrir, rotuloEtapa, textoPendencia,
+  ITENS_CONFERENCIA, TIPOS_EXAME, abrirSolicitacao, consultarSolicitacaoAghu, datasDaEntrada, desfazerRetirada,
+  formatarData, formatarDataAghu, formatarDataHora, listarSolicitacoes, marcarRetirado, mensagemErro, padraoCodigoInterno,
+  paramsDaBusca, podeAbrir, podeAceitar, rotuloEtapa, textoPendencia,
 } from './solicitacoes';
 
 const mockApi = api as unknown as { get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn> };
@@ -81,5 +82,41 @@ describe('abertura de solicitação a partir do AGHU', () => {
     expect(textoPendencia('OUTRA')).toBe('OUTRA');
     expect(formatarData('2026-03-11')).toBe('11/03/2026');
     expect(formatarData(null)).toBe('—');
+  });
+
+  it('só libera o aceite depois de todos os itens da conferência', () => {
+    const tudo = Object.fromEntries(ITENS_CONFERENCIA.map((i) => [i.chave, true]));
+    expect(ITENS_CONFERENCIA.length).toBeGreaterThanOrEqual(3);
+    expect(podeAceitar(previa(), {})).toBe(false);
+    expect(podeAceitar(previa(), { ...tudo, amostras: false })).toBe(false);
+    expect(podeAceitar(previa(), tudo)).toBe(true);
+    // Conferência marcada não libera o que não pode ser aberto (pendência ou já aberta).
+    expect(podeAceitar(previa({ solicitacao_existente: 'HP-0001/26' }), tudo)).toBe(false);
+    expect(podeAceitar(previa({ tipo_exame: null, pendencias: ['TIPOS_CONFLITANTES'] }), tudo)).toBe(false);
+    expect(podeAceitar(null, tudo)).toBe(false);
+  });
+
+  it('mostra o padrão do código antes do aceite, sem número reservado', () => {
+    expect(padraoCodigoInterno('HP')).toBe('HP-NNNN/AA');
+    expect(padraoCodigoInterno(null)).toBe('—');
+  });
+
+  it('separa pedido no AGHU, recebimento no AGHU e abertura no SAP', () => {
+    expect(formatarDataAghu('2026-03-10')).toBe('10/03/2026');
+    expect(formatarDataAghu('2026-03-11T08:30:00')).toBe('11/03/2026 08:30');  // hora local do AGHU, sem fuso
+    expect(formatarDataAghu(null)).toBe('Não informado no AGHU');
+    expect(formatarDataAghu(undefined, '—')).toBe('—');
+
+    const antes = datasDaEntrada({ pedido_aghu_em: '2026-03-10', recebido_aghu_em: null });
+    expect(antes).toEqual([
+      { rotulo: 'Pedido no AGHU', valor: '10/03/2026' },
+      { rotulo: 'Recebimento no AGHU', valor: 'Não informado no AGHU' },
+      { rotulo: 'Abertura no SAP', valor: 'No aceite' },
+    ]);
+    const aberta = datasDaEntrada({
+      pedido_aghu_em: '2026-03-10', recebido_aghu_em: '2026-03-11T08:30:00', criado_em: '2026-03-12T13:00:00+00:00',
+    });
+    expect(aberta.map((d) => d.valor)).toEqual(['10/03/2026', '11/03/2026 08:30', formatarDataHora('2026-03-12T13:00:00+00:00')]);
+    expect(aberta[2].valor).toContain('12/03/2026');
   });
 });

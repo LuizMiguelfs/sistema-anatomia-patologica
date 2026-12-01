@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from src.config import settings
 from src.controllers import fase_controller, retirada_controller, solicitacao_controller
+from src.helpers.macroscopia_cassetes import amostras_com_codigo
 from src.models.authorized_user import AuthorizedUser
 from src.providers.implementations.aghu_solicitacao_simulado_provider import AghuSolicitacaoSimuladoProvider
 from src.providers.implementations.solicitacao_sqlite_provider import SolicitacaoSqliteProvider
@@ -42,9 +43,18 @@ LAB = {"username": "demo.laboratorio", "role": "LABORATORIO"}
 
 MACRO = {
     "descricao_macroscopica": "Fragmento irregular, pardacento, medindo 1,2 x 0,8 x 0,5 cm.",
-    "qtd_fragmentos": 2, "qtd_cassetes": 1,
     "laudo_macroscopico": "Material recebido em formol, identificado. Incluído em totalidade.",
 }
+
+
+def _macro(solicitacao: Dict[str, Any]) -> Dict[str, Any]:
+    """Macroscopia fictícia com um cassete por amostra (A1, B1...), como o formulário exige para concluir."""
+    cassetes = [
+        {"identificacao": f"{amostra['codigo']}1", "descricao": amostra.get("descricao") or "Fragmento",
+         "fragmentos": 2, "fragmentos_varios": False}
+        for amostra in amostras_com_codigo(solicitacao["amostras"])
+    ]
+    return {**MACRO, "cassetes": cassetes}
 PROC_HP = {"inicio": "Histotécnico", "qtd_blocos": 1, "qtd_laminas": 2, "coloracao": "HE"}
 PROC_CITO = {"material_liquido": True, "cell_block": False, "qtd_laminas": 2, "coloracao": "Papanicolaou"}
 MICRO = {"pre_laudo": "Mucosa com processo inflamatório crônico inespecífico.",
@@ -77,8 +87,8 @@ async def _abrir_todas(provider: SolicitacaoSqliteProvider, aghu: AghuSolicitaca
     return solicitacoes
 
 
-async def _datas_de_recebimento(session, solicitacoes: List[Dict[str, Any]]) -> None:
-    """Espalha o recebimento pelos últimos 4 dias, para a ordem das filas ficar realista."""
+async def _datas_de_abertura(session, solicitacoes: List[Dict[str, Any]]) -> None:
+    """Espalha a abertura no SAP (marco de abertura) pelos últimos 4 dias, para a ordem das filas ficar realista."""
     inicio = datetime.now(timezone.utc) - timedelta(days=4)
     passo = timedelta(days=4) / max(len(solicitacoes), 1)
     for i, solicitacao in enumerate(solicitacoes):
@@ -115,7 +125,7 @@ async def _avancar(provider: SolicitacaoSqliteProvider, solicitacoes: List[Dict[
         if i % 6 == 1:
             await salvar("MACROSCOPIA", solicitacao, RES, {"descricao_macroscopica": MACRO["descricao_macroscopica"]})
             continue  # Macroscopia com rascunho
-        await concluir("MACROSCOPIA", solicitacao, RES, MACRO)
+        await concluir("MACROSCOPIA", solicitacao, RES, _macro(solicitacao))
         if i % 6 == 2:
             continue  # Processamento pendente
         await concluir("PROCESSAMENTO", solicitacao, LAB, PROC_HP)
@@ -124,7 +134,7 @@ async def _avancar(provider: SolicitacaoSqliteProvider, solicitacoes: List[Dict[
         if i % 6 == 4:
             await salvar("MICROSCOPIA", solicitacao, RES, {"pre_laudo": MICRO["pre_laudo"]})
             continue  # pré-laudo salvo, aguardando o patologista
-        await concluir("MICROSCOPIA", solicitacao, PAT, MICRO)  # arquivada
+        await concluir("MICROSCOPIA", solicitacao, PAT, MICRO)  # aguardando liberação do laudo (T08)
 
     # Uma HP na Microscopia com IHQ pedida (encaminhamento): aparece na fila da IHQ.
     micro_pendentes = [c for c in hp[5:] if (await provider.buscar_por_id(c["id"]))["etapa_atual"] == "MICROSCOPIA"]
@@ -183,7 +193,7 @@ async def _carga(dsn: str) -> None:
             provider = SolicitacaoSqliteProvider(session)
             aghu = AghuSolicitacaoSimuladoProvider(settings.AGHU_SIMULADO_PATH)
             solicitacoes = await _abrir_todas(provider, aghu)
-            await _datas_de_recebimento(session, solicitacoes)
+            await _datas_de_abertura(session, solicitacoes)
             await _avancar(provider, solicitacoes)
         print(f"Carga concluída: {len(solicitacoes)} solicitações fictícias e {len(USUARIOS)} usuários de demonstração.")
         print("Usuários: " + ", ".join(f"{u} ({p})" for u, p in USUARIOS.items()))

@@ -34,11 +34,13 @@ class SolicitacaoItem(BaseModel):
     etapa_atual: str
     status: str
     urgente: bool
-    criado_em: str
+    criado_em: str  # abertura no SAP: marco de abertura aprovado
     atualizado_em: Optional[str] = None
     retirado_em: Optional[str] = None
     retirado_por: Optional[str] = None
     responsavel: Optional[str] = None
+    pedido_aghu_em: Optional[str] = None  # data do pedido no AGHU
+    recebido_aghu_em: Optional[str] = None  # recebimento no AGHU (nulo se o AGHU não informar)
     qtd_amostras: int
     descricao_amostras: Optional[str] = None
 

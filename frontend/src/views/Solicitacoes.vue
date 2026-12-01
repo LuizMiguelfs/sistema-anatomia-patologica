@@ -4,8 +4,11 @@
   - Não retirados: urgentes no topo; depois do recebimento mais antigo para o mais recente.
   - Retirados: da retirada mais recente para a mais antiga.
   - Só a Recepção marca (ou desfaz) a retirada, sempre com confirmação; o backend registra e audita.
-  - A Recepção abre no SAP uma solicitação recebida no AGHU: digita o número, confere a prévia (tipo,
-    origem, status, data e amostras com ID) e confirma. Com pendência (ex.: tipos conflitantes), não abre.
+  - A Recepção abre no SAP uma solicitação recebida no AGHU: digita o número, faz a conferência (paciente,
+    exame, origem, amostras com ID e as datas do AGHU), marca os itens conferidos e só então aceita.
+    Com pendência (ex.: tipos conflitantes), não abre.
+  - Marco de abertura aprovado: o aceite no SAP. O código interno é gerado nesse momento, uma única vez,
+    e aparece em seguida. Pedido e recebimento no AGHU são datas diferentes e aparecem à parte.
   A aba vem de `route.meta.situacao`.
 -->
 <template>
@@ -43,7 +46,7 @@
           <option v-for="t in TIPOS_EXAME" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
         </select>
         <div class="flex items-center gap-2 text-sm text-gray-600 md:col-span-4">
-          <span class="shrink-0">{{ situacao === 'RETIRADO' ? 'Retirado entre' : situacao === 'ARQUIVADO' ? 'Atualizado entre' : 'Recebido entre' }}</span>
+          <span class="shrink-0">{{ situacao === 'RETIRADO' ? 'Retirado entre' : situacao === 'ARQUIVADO' ? 'Atualizado entre' : 'Aberto no SAP entre' }}</span>
           <input v-model="filtros.de" type="date" class="min-w-0 flex-1 rounded border p-2 text-sm" aria-label="Data inicial" />
           <span class="shrink-0">e</span>
           <input v-model="filtros.ate" type="date" class="min-w-0 flex-1 rounded border p-2 text-sm" aria-label="Data final" />
@@ -70,7 +73,7 @@
               <th class="px-3 py-2">Prontuário</th>
               <th class="px-3 py-2">Exame</th>
               <th class="px-3 py-2">Amostras</th>
-              <th class="px-3 py-2">{{ situacao === 'RETIRADO' ? 'Retirado em' : situacao === 'ARQUIVADO' ? 'Arquivado em' : 'Recebido em' }}</th>
+              <th class="px-3 py-2">{{ situacao === 'RETIRADO' ? 'Retirado em' : situacao === 'ARQUIVADO' ? 'Arquivado em' : 'Aberto no SAP em' }}</th>
               <th v-if="situacao === 'TODAS'" class="px-3 py-2">Retirada / responsável atual</th>
               <th v-if="situacao === 'RETIRADO' || situacao === 'TODAS'" class="px-3 py-2">Fase atual</th>
               <th v-if="estacaoAutenticada" class="px-3 py-2"></th>
@@ -101,6 +104,10 @@
               <td class="px-3 py-3 whitespace-nowrap">
                 {{ formatarDataHora(situacao === 'RETIRADO' ? s.retirado_em : situacao === 'ARQUIVADO' ? s.atualizado_em : s.criado_em) }}
                 <span v-if="situacao === 'RETIRADO' && s.retirado_por" class="block text-xs text-gray-500">por {{ s.retirado_por }}</span>
+                <template v-if="situacao === 'NAO_RETIRADO'">
+                  <span class="block text-xs text-gray-500">Pedido no AGHU: {{ formatarDataAghu(s.pedido_aghu_em, '—') }}</span>
+                  <span class="block text-xs text-gray-500">Recebido no AGHU: {{ formatarDataAghu(s.recebido_aghu_em, '—') }}</span>
+                </template>
               </td>
               <td v-if="situacao === 'TODAS'" class="px-3 py-3">Retirado por {{ s.retirado_por || '—' }}<br>Responsável atual: {{ s.responsavel || 'Sem atribuição registrada' }}</td>
               <td v-if="situacao === 'RETIRADO' || situacao === 'TODAS'" class="px-3 py-3">{{ rotuloEtapa(s.etapa_atual) }}</td>
@@ -137,8 +144,33 @@
     </Modal>
     <!-- Abrir solicitação do AGHU (Recepção) -->
     <Modal :show="modalAghu" largura="xl" @close="fecharModalAghu">
-      <template #header>Abrir solicitação do AGHU</template>
-      <div class="space-y-4 text-sm">
+      <template #header>{{ aberta ? 'Solicitação aberta no SAP' : 'Abrir solicitação do AGHU' }}</template>
+
+      <!-- Resultado do aceite: o código interno gerado (uma única vez) -->
+      <div v-if="aberta" class="space-y-4 text-sm" role="status">
+        <div class="rounded border border-green-200 bg-green-50 p-4">
+          <p class="text-gray-600">Código interno gerado para a solicitação AGHU <span class="font-mono">{{ aberta.solicitacao_aghu }}</span>:</p>
+          <p class="mt-1 font-mono text-2xl font-bold text-green-800">{{ aberta.identificador_interno }}</p>
+          <p class="mt-1 text-xs text-gray-600">Gerado uma única vez, no aceite. Use este código nas etiquetas; ele não muda depois.</p>
+        </div>
+        <dl class="grid grid-cols-1 gap-2 md:grid-cols-3">
+          <div v-for="d in datasDaEntrada(aberta)" :key="d.rotulo" class="rounded border border-gray-200 p-2">
+            <dt class="text-xs text-gray-500">{{ d.rotulo }}</dt>
+            <dd class="font-medium">{{ d.valor }}</dd>
+          </div>
+        </dl>
+        <div>
+          <p class="mb-1 font-semibold text-gray-700">Amostras ({{ aberta.amostras.length }})</p>
+          <ul class="ml-5 list-disc">
+            <li v-for="a in aberta.amostras" :key="String(a.amostra_aghu)">
+              <span class="font-mono">{{ a.identificador || a.amostra_aghu }}</span>
+              <span v-if="a.descricao" class="text-gray-600"> — {{ a.descricao }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div v-else class="space-y-4 text-sm">
         <form class="flex gap-2" @submit.prevent="consultarAghu">
           <input
             v-model="numeroAghu"
@@ -162,7 +194,6 @@
               <strong>{{ previa.tipo_exame || (previa.tipos_exame.length ? previa.tipos_exame.join(' + ') : '—') }}</strong>
               <span v-if="previa.urgente" class="ml-1 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold uppercase text-white">Urgente</span>
             </p>
-            <p><span class="text-gray-500">Data:</span> {{ formatarData(previa.data_solicitacao) }}</p>
             <p><span class="text-gray-500">Origem:</span> {{ previa.origem || '—' }}</p>
             <p><span class="text-gray-500">Unidade:</span> {{ previa.unidade || '—' }}</p>
             <p><span class="text-gray-500">Especialidade:</span> {{ previa.especialidade || '—' }}</p>
@@ -170,6 +201,14 @@
             <p><span class="text-gray-500">Paciente:</span> {{ previa.paciente_nome }}</p>
             <p><span class="text-gray-500">Prontuário:</span> <span class="font-mono">{{ previa.prontuario_aghu || '—' }}</span></p>
           </div>
+
+          <!-- As três datas da entrada, sempre separadas -->
+          <dl class="grid grid-cols-1 gap-2 md:grid-cols-3">
+            <div v-for="d in datasDaEntrada({ pedido_aghu_em: previa.data_solicitacao, recebido_aghu_em: previa.data_recebimento })" :key="d.rotulo" class="rounded border border-gray-200 p-2">
+              <dt class="text-xs text-gray-500">{{ d.rotulo }}</dt>
+              <dd class="font-medium">{{ d.valor }}</dd>
+            </div>
+          </dl>
 
           <div v-if="previa.pendencias.length" class="rounded border border-red-200 bg-red-50 p-3 text-red-800" role="alert">
             <p class="font-semibold">Esta solicitação não pode ser aberta no SAP:</p>
@@ -213,12 +252,26 @@
               </table>
             </div>
           </div>
-          <p class="text-xs text-gray-500">Os dados vêm do AGHU e não podem ser editados no SAP. A abertura fica registrada com seu usuário, data e hora.</p>
+          <!-- Conferência antes do aceite -->
+          <fieldset v-if="podeAbrir(previa)" class="space-y-2 rounded border border-amber-200 bg-amber-50 p-3">
+            <legend class="px-1 font-semibold text-gray-700">Conferência antes do aceite</legend>
+            <label v-for="item in ITENS_CONFERENCIA" :key="item.chave" class="flex items-start gap-2">
+              <input v-model="conferidos[item.chave]" type="checkbox" class="mt-0.5" />
+              <span>{{ item.texto }}</span>
+            </label>
+            <p class="text-xs text-gray-600">
+              Ao aceitar, o SAP registra a <strong>abertura</strong> (marco de abertura) com seu usuário, data e hora e gera o
+              código interno <span class="font-mono">{{ padraoCodigoInterno(previa.tipo_exame) }}</span> uma única vez.
+            </p>
+          </fieldset>
+          <p class="text-xs text-gray-500">Os dados vêm do AGHU e não podem ser editados no SAP.</p>
         </template>
       </div>
       <template #footer>
         <Button variant="default" @click="fecharModalAghu">Fechar</Button>
-        <Button variant="primary" :disabled="bloqueioTriagem || !podeAbrir(previa)" :loading="abrindo" @click="confirmarAbertura">Abrir no SAP</Button>
+        <Button v-if="!aberta" variant="primary" :disabled="bloqueioTriagem || !podeAceitar(previa, conferidos)" :loading="abrindo" @click="confirmarAbertura">
+          Aceitar e abrir no SAP
+        </Button>
       </template>
     </Modal>
 
@@ -277,10 +330,11 @@ import LinhaDoTempo from '../components/LinhaDoTempo.vue';
 import { consultarLaudos, type HistoricoLaudo } from '../services/laudos';
 import { useAuthStore } from '../stores/auth';
 import api from '../services/api';
-import type { SolicitacaoAberta, PreviaAghu, SituacaoRetirada, SolicitacaoExame } from '../services/solicitacoes';
+import type { PreviaAghu, SituacaoRetirada, SolicitacaoAberta, SolicitacaoExame } from '../services/solicitacoes';
 import {
-  TIPOS_EXAME, abrirSolicitacao, consultarSolicitacaoAghu, desfazerRetirada, formatarData, formatarDataHora,
-  listarSolicitacoes, marcarRetirado, mensagemErro, podeAbrir, rotuloEtapa, textoPendencia,
+  ITENS_CONFERENCIA, TIPOS_EXAME, abrirSolicitacao, consultarSolicitacaoAghu, datasDaEntrada, desfazerRetirada,
+  formatarDataAghu, formatarDataHora, listarSolicitacoes, marcarRetirado, mensagemErro, padraoCodigoInterno,
+  podeAbrir, podeAceitar, rotuloEtapa, textoPendencia,
 } from '../services/solicitacoes';
 
 const ABAS = [
@@ -301,7 +355,7 @@ const descricaoAba = computed(() => situacao.value === 'TODAS' ? 'Localize o exa
   ? 'Solicitações cujo material já saiu da recepção, da retirada mais recente para a mais antiga.'
   : situacao.value === 'ARQUIVADO'
     ? 'Solicitações arquivadas, da mais recente para a mais antiga. O registro oficial do laudo permanece no AGHU.'
-    : 'Solicitações recebidas cujo material ainda está na recepção. Urgências no topo; depois, do recebimento mais antigo para o mais recente.');
+    : 'Solicitações recebidas cujo material ainda está na recepção. Urgências no topo; depois, da abertura no SAP mais antiga para a mais recente.');
 
 const filtros = reactive({ busca: '', tipo_exame: '', de: '', ate: '' });
 const itens = ref<SolicitacaoExame[]>([]);
@@ -416,6 +470,15 @@ const previa = ref<PreviaAghu | null>(null);
 const erroAghu = ref('');
 const consultando = ref(false);
 const abrindo = ref(false);
+/** Itens da conferência marcados pela Recepção (zerados a cada nova consulta). */
+const conferidos = reactive<Record<string, boolean>>({});
+/** Solicitação aberta no aceite: mostra o código gerado e impede um segundo envio. */
+const aberta = ref<SolicitacaoAberta | null>(null);
+
+/** Desmarca a conferência (ela vale só para a prévia exibida). */
+function limparConferencia(): void {
+  ITENS_CONFERENCIA.forEach((item) => { conferidos[item.chave] = false; });
+}
 
 /** Abre o modal limpo. */
 function abrirModalAghu(): void {
@@ -424,6 +487,8 @@ function abrirModalAghu(): void {
   numeroAghu.value = '';
   previa.value = null;
   bloqueioTriagem.value = true;
+  aberta.value = null;
+  limparConferencia();
   erroAghu.value = '';
   modalAghu.value = true;
 }
@@ -438,6 +503,7 @@ async function consultarAghu(): Promise<void> {
   const numero = numeroAghu.value.trim();
   previa.value = null;
   bloqueioTriagem.value = true;
+  limparConferencia();
   erroAghu.value = '';
   if (!/^\d+$/.test(numero)) {
     erroAghu.value = 'Informe o número da solicitação (só dígitos).';
@@ -453,16 +519,15 @@ async function consultarAghu(): Promise<void> {
   }
 }
 
-/** Abre a solicitação no SAP e mostra o identificador interno e os IDs das amostras. */
+/** Aceite: abre a solicitação no SAP (uma vez só) e mostra o código interno gerado e os IDs das amostras. */
 async function confirmarAbertura(): Promise<void> {
-  if (!previa.value || !podeAbrir(previa.value)) return;
+  if (!previa.value || bloqueioTriagem.value || !podeAceitar(previa.value, conferidos) || abrindo.value || aberta.value) return;
   abrindo.value = true;
   erroAghu.value = '';
   try {
-    const aberta = await abrirSolicitacao(String(previa.value.solicitacao_aghu));
-    const ids = aberta.amostras.map((a) => a.identificador || a.amostra_aghu).join(', ');
-    aviso.value = `Solicitação ${aberta.identificador_interno} aberta com ${aberta.amostras.length} amostra(s): ${ids}.`;
-    modalAghu.value = false;
+    aberta.value = await abrirSolicitacao(String(previa.value.solicitacao_aghu));
+    const ids = aberta.value.amostras.map((a) => a.identificador || a.amostra_aghu).join(', ');
+    aviso.value = `Solicitação ${aberta.value.identificador_interno} aberta com ${aberta.value.amostras.length} amostra(s): ${ids}.`;
     await pesquisar(1);
   } catch (e) {
     erroAghu.value = mensagemErro(e, 'Não foi possível abrir a solicitação.');

@@ -15,6 +15,7 @@ from .resources.database import DatabaseManager, Base
 from .models.audit_log import instalar_protecao_auditoria
 # Registra as tabelas do módulo de solicitações no metadata (create_all em desenvolvimento).
 from .models import solicitacao as _modelos_solicitacao  # noqa: F401
+from .models.solicitacao import instalar_protecao_codigo_interno
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -41,6 +42,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await conn.run_sync(Base.metadata.create_all)
         # Triggers que impedem UPDATE/DELETE em audit_logs (idempotente; vale para bancos já existentes).
         await conn.run_sync(instalar_protecao_auditoria)
+        # Trigger que impede mudar o identificador interno depois da abertura (idempotente).
+        await conn.run_sync(instalar_protecao_codigo_interno)
     print("App SQLite tables checked/created.")
 
     yield

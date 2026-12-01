@@ -52,11 +52,13 @@ class SolicitacaoResumo(BaseModel):
     tipo_exame: str
     etapa_atual: str
     status: str
-    criado_em: str
+    criado_em: str  # abertura no SAP: marco de abertura aprovado
     atualizado_em: str
     urgente: Optional[bool] = None
     retirado_em: Optional[str] = None
     retirado_por: Optional[str] = None
+    pedido_aghu_em: Optional[str] = None  # data do pedido no AGHU
+    recebido_aghu_em: Optional[str] = None  # recebimento no AGHU (nulo se o AGHU não informar)
 
 
 class PaginaBuscaSolicitacoes(BaseModel):
@@ -90,6 +92,7 @@ class SolicitacaoDetalhe(SolicitacaoResumo):
     prontuario_aghu: Optional[NumeroAghu] = None
     ultima_sincronizacao_aghu: Optional[str] = None
     criado_por: str
+    responsavel: Optional[str] = None  # quem está com o material agora (posse confirmada ou atribuição)
     amostras: List[AmostraSolicitacao]
     cassetes: List[Dict[str, Any]] = Field(default_factory=list)
     acoes: AcoesSolicitacao
@@ -105,6 +108,7 @@ class AmostraAghu(BaseModel):
     tipo_exame: Optional[str] = None
     status: Optional[str] = None
     status_descricao: Optional[str] = None
+    data_recebimento: Optional[str] = None  # recebimento do item no AGHU, quando o export trouxer
 
 
 class SolicitacaoAghu(BaseModel):
@@ -117,7 +121,8 @@ class SolicitacaoAghu(BaseModel):
     tipos_exame: List[str] = []
     pendencias: List[str] = []  # por que o tipo não foi definido (ex.: TIPOS_CONFLITANTES)
     urgente: Optional[bool] = None
-    data_solicitacao: Optional[str] = None
+    data_solicitacao: Optional[str] = None  # data do pedido no AGHU
+    data_recebimento: Optional[str] = None  # recebimento no AGHU (o mais antigo das amostras vigentes)
     origem: Optional[str] = None
     unidade: Optional[str] = None
     especialidade: Optional[str] = None

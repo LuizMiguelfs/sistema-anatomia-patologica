@@ -6,7 +6,9 @@ Espelham as migrações `20261105_casos_fluxo` (criação) e `20261118_renomear_
 desenvolvimento e referência para o Alembic). Sem exclusão física: `ativo` faz o soft delete.
 """
 
-from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from typing import Any
+
+from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.sql import expression
 
 from ..resources.database import Base
@@ -33,6 +35,10 @@ class SolicitacaoExame(Base):
     prontuario_aghu = Column(Text)  # cifrado com AES-256 (SPEC.md)
     prontuario_indice = Column(String(64))  # HMAC-SHA256 do prontuário normalizado, só para busca exata
     tipo_exame = Column(String(3), nullable=False)
+    # Três datas distintas: pedido e recebimento vêm do AGHU (cópia feita na abertura, podem faltar);
+    # a abertura no SAP é `criado_em`, o marco aprovado para filas e prazos.
+    pedido_aghu_em = Column(String(40))  # data do pedido no AGHU (data_solicitacao)
+    recebido_aghu_em = Column(String(40))  # recebimento/aceite no AGHU, quando o export trouxer
     ultima_sincronizacao_aghu = Column(String(40))  # UTC; sem editar a fonte
     etapa_atual = Column(String(30), nullable=False)
     status = Column(String(30), nullable=False)
@@ -41,9 +47,29 @@ class SolicitacaoExame(Base):
     responsavel = Column(String(128))
     retirado_por = Column(String(100))
     criado_por = Column(String(100), nullable=False)
-    criado_em = Column(String(40), nullable=False)
+    criado_em = Column(String(40), nullable=False)  # abertura no SAP (aceite da Recepção): marco de abertura
     atualizado_em = Column(String(40), nullable=False)
     ativo = Column(Boolean, nullable=False, server_default=expression.true())
+
+
+#: O identificador interno é gerado uma única vez, na abertura, e nunca muda depois (vai na etiqueta).
+_TRIGGERS_SOLICITACAO_SQLITE = (
+    """CREATE TRIGGER IF NOT EXISTS solicitacoes_exame_codigo_imutavel
+       BEFORE UPDATE OF identificador_interno ON solicitacoes_exame
+       WHEN NEW.identificador_interno IS NOT OLD.identificador_interno
+       BEGIN SELECT RAISE(ABORT, 'identificador_interno e gerado uma unica vez: UPDATE bloqueado'); END""",
+)
+
+
+def instalar_protecao_codigo_interno(sync_connection: Any) -> None:
+    """
+    Instala o trigger que impede alterar o identificador interno de uma solicitação já aberta.
+    Idempotente (IF NOT EXISTS). Uso: `await conn.run_sync(instalar_protecao_codigo_interno)` após o `create_all`.
+    """
+    if sync_connection.dialect.name != "sqlite":
+        return
+    for ddl in _TRIGGERS_SOLICITACAO_SQLITE:
+        sync_connection.execute(text(ddl))
 
 
 class SolicitacaoAmostra(Base):

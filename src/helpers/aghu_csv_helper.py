@@ -14,6 +14,9 @@ Regras (fail closed, ``docs/REFINO_POS_AVALIACAO.md``):
   repetida ou paciente divergente, a solicitação fica **sem tipo** (``tipo_exame = None``) e
   com a pendência listada. O controller então recusa a abertura (409). O SAP não escolhe
   o primeiro exame em silêncio.
+* Datas: ``data_solicitacao`` é a data do **pedido** no AGHU. O recebimento no AGHU vem da coluna
+  opcional ``data_recebimento`` (``COLUNAS_OPCIONAIS``); sem ela, fica ``None``. Nenhuma das duas é a
+  abertura no SAP, que só acontece no aceite da Recepção.
 * O ID de cada amostra é a chave da origem: ``<solicitação AGHU>-<número da amostra>``. A
   numeração do AGHU é mantida tal como vem, inclusive quando não é contínua (a view só traz
   os itens da Anatomia).
@@ -31,6 +34,10 @@ COLUNAS_OBRIGATORIAS = (
     "data_solicitacao", "nome_paciente", "prontuario", "especialidade", "convenio", "origem",
     "unidade", "codigo_lab", "sigla_exame", "nome_exame", "descricao_material",
 )
+
+#: Colunas aceitas quando o export trouxer (o leiaute atual não tem). A VALIDAR com o DBA:
+#: ``data_recebimento`` = recebimento/aceite do item pela área executora no AGHU.
+COLUNAS_OPCIONAIS = ("data_recebimento",)
 
 #: Laboratórios executores da Anatomia Patológica no AGHU (``codigo_lab``). A VALIDAR com o DBA.
 LABS_ANATOMIA = frozenset({"139", "203", "205", "207", "209"})
@@ -90,6 +97,19 @@ def data_iso(valor: Any) -> Optional[str]:
         return None
 
 
+def data_hora_iso(valor: Any) -> Optional[str]:
+    """Converte ``dd/mm/aaaa`` ou ``dd/mm/aaaa hh:mm[:ss]`` para ISO (``aaaa-mm-dd[Thh:mm:ss]``); None se inválida."""
+    texto = limpar(valor)
+    if not texto:
+        return None
+    for formato in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M"):
+        try:
+            return datetime.strptime(texto, formato).isoformat()
+        except ValueError:
+            continue
+    return data_iso(texto)
+
+
 def id_amostra_aghu(solicitacao_aghu: Any, amostra_aghu: Any) -> str:
     """ID da amostra na origem: ``<solicitação AGHU>-<número da amostra>`` (ex.: ``800002-2``)."""
     return f"{str(solicitacao_aghu).strip()}-{str(amostra_aghu).strip()}"
@@ -133,6 +153,7 @@ def _amostra(linha: Dict[str, Any], solicitacao_aghu: int, numero: int) -> Dict[
         "status": (limpar(linha.get("cod_status_item")) or "").upper() or None,
         "status_descricao": limpar(linha.get("status_item_exame")),
         "codigo_lab": limpar(linha.get("codigo_lab")),
+        "data_recebimento": data_hora_iso(linha.get("data_recebimento")),
     }
 
 
@@ -167,8 +188,11 @@ def _classificar(solicitacao: Dict[str, Any]) -> Dict[str, Any]:
     status = sorted({a["status"] for a in amostras if a["status"]})
     descricoes = {a["status"]: a["status_descricao"] for a in amostras}
     tipo = tipos[0] if len(tipos) == 1 and not pendencias else None
+    recebimentos = sorted(a["data_recebimento"] for a in vigentes if a.get("data_recebimento"))
     solicitacao.update(
         {
+            # Recebimento no AGHU: o primeiro item vigente recebido (None se o export não trouxer).
+            "data_recebimento": recebimentos[0] if recebimentos else None,
             "tipo_exame": tipo,
             "tipos_exame": tipos,
             "urgente": "CO" in tipos,  # Congelação é sempre urgente (decisão do setor)

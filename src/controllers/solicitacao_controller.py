@@ -74,6 +74,24 @@ def formatar_identificador(sigla: str, numero: int, ano: int) -> str:
     return f"{sigla}-{numero:04d}/{ano % 100:02d}"
 
 
+def _data_aghu(valor: Any) -> Optional[str]:
+    """Data vinda do AGHU em texto ISO (aceita date/datetime do PostgreSQL); None se vazia. Nunca inventa data."""
+    if valor is None:
+        return None
+    if hasattr(valor, "isoformat"):
+        return valor.isoformat()
+    texto = str(valor).strip()
+    return texto or None
+
+
+def _ja_aberta(existente: Dict[str, Any]) -> HTTPException:
+    """409 da segunda tentativa de abrir a mesma solicitação: informa o código já gerado (não gera outro)."""
+    return HTTPException(
+        status_code=409,
+        detail=f"Esta solicitação do AGHU já foi aberta no SAP como {existente['identificador_interno']}.",
+    )
+
+
 def _agora() -> str:
     """Agora em UTC, texto ISO 8601 (formato das datas das solicitações)."""
     return datetime.now(timezone.utc).isoformat()
@@ -221,7 +239,14 @@ async def consultar_solicitacao_aghu(
     if not cabecalho:
         raise HTTPException(status_code=404, detail="Solicitação não encontrada no AGHU.")
     existente = await provider.buscar_por_solicitacao(numero)
-    return {**cabecalho, "amostras": amostras, "solicitacao_existente": existente["identificador_interno"] if existente else None}
+    return {
+        **cabecalho,
+        # Datas do AGHU separadas da abertura no SAP, que só acontece no aceite.
+        "data_solicitacao": _data_aghu(cabecalho.get("data_solicitacao")),
+        "data_recebimento": _data_aghu(cabecalho.get("data_recebimento")),
+        "amostras": amostras,
+        "solicitacao_existente": existente["identificador_interno"] if existente else None,
+    }
 
 
 async def abrir_solicitacao(
@@ -231,11 +256,19 @@ async def abrir_solicitacao(
     provider: SolicitacaoProviderInterface,
     aghu: AghuSolicitacaoProviderInterface,
 ) -> Dict[str, Any]:
-    """UC002: abre no SAP a solicitação recebida no AGHU (uma vez só), com identificador interno, amostras, movimentação e auditoria."""
+    """UC002: abre no SAP a solicitação recebida no AGHU (uma vez só), com identificador interno, amostras, movimentação e auditoria.
+
+    Marco de abertura aprovado: a hora em que a Recepção, depois da conferência, aceita a solicitação
+    no SAP (`criado_em`). Pedido e recebimento no AGHU são copiados à parte e não substituem o marco.
+    O identificador interno é gerado uma única vez, aqui: a reserva do número fica na mesma transação
+    (desfeita se a abertura falhar), uma nova tentativa não consome outro número e o banco bloqueia
+    qualquer alteração posterior do código.
+    """
     _exigir_perfil(usuario, {PERFIL_RECEPCAO}, "abrir solicitações")
     numero = _validar_solicitacao(numero_aghu)
-    if await provider.buscar_por_solicitacao(numero):
-        raise HTTPException(status_code=409, detail="Esta solicitação do AGHU já foi aberta no SAP.")
+    existente = await provider.buscar_por_solicitacao(numero)
+    if existente:
+        raise _ja_aberta(existente)
 
     try:
         cabecalho = await aghu.buscar_solicitacao(numero)
@@ -279,6 +312,8 @@ async def abrir_solicitacao(
                 "paciente_nome": cabecalho["paciente_nome"],
                 "prontuario_aghu": str(cabecalho.get("prontuario_aghu") or "") or None,
                 "tipo_exame": tipo,
+                "pedido_aghu_em": _data_aghu(cabecalho.get("data_solicitacao")),
+                "recebido_aghu_em": _data_aghu(cabecalho.get("data_recebimento")),
                 "etapa_atual": etapa_inicial,
                 "status": _status_derivado(etapa_inicial),
                 "urgente": tipo in TIPOS_SEMPRE_URGENTES or bool(cabecalho.get("urgente")),
@@ -300,12 +335,23 @@ async def abrir_solicitacao(
             novos={
                 "identificador_interno": identificador, "solicitacao_aghu": numero,
                 "tipo_exame": tipo, "etapa_atual": etapa_inicial, "amostras": len(amostras),
+                "aberto_em": agora,
+                "pedido_aghu_em": _data_aghu(cabecalho.get("data_solicitacao")),
+                "recebido_aghu_em": _data_aghu(cabecalho.get("data_recebimento")),
             },
         )
         await provider.commit()
     except IntegrityError:
+        # A reserva do número é desfeita junto: nenhum código fica "gasto" nem é gerado duas vezes.
         await provider.rollback()
-        raise HTTPException(status_code=409, detail="Esta solicitação do AGHU já foi aberta no SAP.")
+        existente = await provider.buscar_por_solicitacao(numero)
+        if existente:  # outra estação abriu a mesma solicitação ao mesmo tempo
+            raise _ja_aberta(existente)
+        logger.error("Falha em %s: %s", "ABRIR_SOLICITACAO", "conflito do identificador interno")
+        raise HTTPException(
+            status_code=409,
+            detail="O código interno gerado já existe no SAP. Nenhuma solicitação foi aberta; acione a TI.",
+        )
     except Exception as erro:
         await provider.rollback()
         # Padrão de log de erro: ação + tipo da exceção, sem dados da solicitação (RNF007).

@@ -6,6 +6,8 @@
   "prontuario_aghu": "10230258",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-20",
+  "data_recebimento": "2026-11-21T08:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -20,6 +22,8 @@
   "prontuario_aghu": "10117739",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-21",
+  "data_recebimento": "2026-11-22T09:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -34,6 +38,8 @@
   "prontuario_aghu": "10377417",
   "tipo_exame": "CO",
   "urgente": true,
+  "data_solicitacao": "2026-11-22",
+  "data_recebimento": "2026-11-23T10:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -48,6 +54,8 @@
   "prontuario_aghu": "10606397",
   "tipo_exame": "CCV",
   "urgente": false,
+  "data_solicitacao": "2026-11-23",
+  "data_recebimento": "2026-11-24T11:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -62,6 +70,7 @@
   "prontuario_aghu": "10801581",
   "tipo_exame": "CO",
   "urgente": true,
+  "data_solicitacao": "2026-11-24",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -76,6 +85,8 @@
   "prontuario_aghu": "10618889",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-25",
+  "data_recebimento": "2026-11-26T13:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -94,6 +105,8 @@
   "prontuario_aghu": "10777646",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-20",
+  "data_recebimento": "2026-11-21T14:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -108,6 +121,8 @@
   "prontuario_aghu": "10682453",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-21",
+  "data_recebimento": "2026-11-22T15:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -122,6 +137,8 @@
   "prontuario_aghu": "10147316",
   "tipo_exame": "HP",
   "urgente": true,
+  "data_solicitacao": "2026-11-22",
+  "data_recebimento": "2026-11-23T08:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -136,6 +153,7 @@
   "prontuario_aghu": "10028824",
   "tipo_exame": "HP",
   "urgente": true,
+  "data_solicitacao": "2026-11-23",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -150,6 +168,8 @@
   "prontuario_aghu": "10373528",
   "tipo_exame": "RL",
   "urgente": false,
+  "data_solicitacao": "2026-11-24",
+  "data_recebimento": "2026-11-25T10:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -164,6 +184,8 @@
   "prontuario_aghu": "10164032",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-25",
+  "data_recebimento": "2026-11-26T11:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -178,6 +200,8 @@
   "prontuario_aghu": "10397922",
   "tipo_exame": "CG",
   "urgente": false,
+  "data_solicitacao": "2026-11-20",
+  "data_recebimento": "2026-11-21T12:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -192,6 +216,8 @@
   "prontuario_aghu": "10733052",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-21",
+  "data_recebimento": "2026-11-22T13:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -210,6 +236,7 @@
   "prontuario_aghu": "10870693",
   "tipo_exame": "CCV",
   "urgente": false,
+  "data_solicitacao": "2026-11-22",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -224,6 +251,8 @@
   "prontuario_aghu": "10108175",
   "tipo_exame": "CO",
   "urgente": true,
+  "data_solicitacao": "2026-11-23",
+  "data_recebimento": "2026-11-24T15:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -238,6 +267,8 @@
   "prontuario_aghu": "10084667",
   "tipo_exame": "IHQ",
   "urgente": false,
+  "data_solicitacao": "2026-11-24",
+  "data_recebimento": "2026-11-25T08:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -252,6 +283,8 @@
   "prontuario_aghu": "10579856",
   "tipo_exame": "CCV",
   "urgente": false,
+  "data_solicitacao": "2026-11-25",
+  "data_recebimento": "2026-11-26T09:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -266,6 +299,8 @@
   "prontuario_aghu": "10766179",
   "tipo_exame": "CG",
   "urgente": false,
+  "data_solicitacao": "2026-11-20",
+  "data_recebimento": "2026-11-21T10:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -280,6 +315,7 @@
   "prontuario_aghu": "10796667",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-21",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -294,6 +330,8 @@
   "prontuario_aghu": "10092161",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-22",
+  "data_recebimento": "2026-11-23T12:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -308,6 +346,8 @@
   "prontuario_aghu": "10257787",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-23",
+  "data_recebimento": "2026-11-24T13:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -322,6 +362,8 @@
   "prontuario_aghu": "10032244",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-24",
+  "data_recebimento": "2026-11-25T14:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -336,6 +378,8 @@
   "prontuario_aghu": "10209496",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-25",
+  "data_recebimento": "2026-11-26T15:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -350,6 +394,7 @@
   "prontuario_aghu": "10239968",
   "tipo_exame": "IHQ",
   "urgente": false,
+  "data_solicitacao": "2026-11-20",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -364,6 +409,8 @@
   "prontuario_aghu": "10847335",
   "tipo_exame": "CG",
   "urgente": false,
+  "data_solicitacao": "2026-11-21",
+  "data_recebimento": "2026-11-22T09:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -378,6 +425,8 @@
   "prontuario_aghu": "10443417",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-22",
+  "data_recebimento": "2026-11-23T10:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -392,6 +441,8 @@
   "prontuario_aghu": "10778572",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-23",
+  "data_recebimento": "2026-11-24T11:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -406,6 +457,8 @@
   "prontuario_aghu": "10049050",
   "tipo_exame": "CCV",
   "urgente": false,
+  "data_solicitacao": "2026-11-24",
+  "data_recebimento": "2026-11-25T12:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -420,6 +473,7 @@
   "prontuario_aghu": "10667563",
   "tipo_exame": "RL",
   "urgente": false,
+  "data_solicitacao": "2026-11-25",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -434,6 +488,8 @@
   "prontuario_aghu": "10634052",
   "tipo_exame": "CG",
   "urgente": false,
+  "data_solicitacao": "2026-11-20",
+  "data_recebimento": "2026-11-21T14:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -448,6 +504,8 @@
   "prontuario_aghu": "10357778",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-21",
+  "data_recebimento": "2026-11-22T15:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -462,6 +520,8 @@
   "prontuario_aghu": "10572412",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-22",
+  "data_recebimento": "2026-11-23T08:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -476,6 +536,8 @@
   "prontuario_aghu": "10703729",
   "tipo_exame": "RL",
   "urgente": false,
+  "data_solicitacao": "2026-11-23",
+  "data_recebimento": "2026-11-24T09:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -490,6 +552,7 @@
   "prontuario_aghu": "10399382",
   "tipo_exame": "CO",
   "urgente": true,
+  "data_solicitacao": "2026-11-24",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -504,6 +567,8 @@
   "prontuario_aghu": "10563275",
   "tipo_exame": "CG",
   "urgente": false,
+  "data_solicitacao": "2026-11-25",
+  "data_recebimento": "2026-11-26T11:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -518,6 +583,8 @@
   "prontuario_aghu": "10292476",
   "tipo_exame": "IHQ",
   "urgente": false,
+  "data_solicitacao": "2026-11-20",
+  "data_recebimento": "2026-11-21T12:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -532,6 +599,8 @@
   "prontuario_aghu": "10232148",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-21",
+  "data_recebimento": "2026-11-22T13:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -546,6 +615,8 @@
   "prontuario_aghu": "10739797",
   "tipo_exame": "CCV",
   "urgente": false,
+  "data_solicitacao": "2026-11-22",
+  "data_recebimento": "2026-11-23T14:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -560,6 +631,7 @@
   "prontuario_aghu": "10530903",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-23",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -574,6 +646,8 @@
   "prontuario_aghu": "10106907",
   "tipo_exame": "IHQ",
   "urgente": false,
+  "data_solicitacao": "2026-11-24",
+  "data_recebimento": "2026-11-25T08:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -588,6 +662,8 @@
   "prontuario_aghu": "10108473",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-25",
+  "data_recebimento": "2026-11-26T09:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -602,6 +678,8 @@
   "prontuario_aghu": "10171555",
   "tipo_exame": "RL",
   "urgente": false,
+  "data_solicitacao": "2026-11-20",
+  "data_recebimento": "2026-11-21T10:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
@@ -616,6 +694,8 @@
   "prontuario_aghu": "10849749",
   "tipo_exame": "HP",
   "urgente": false,
+  "data_solicitacao": "2026-11-21",
+  "data_recebimento": "2026-11-22T11:00:00",
   "amostras": [
    {
     "amostra_aghu": 1,
