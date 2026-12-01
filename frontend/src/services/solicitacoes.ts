@@ -19,11 +19,16 @@ export interface SolicitacaoExame {
   etapa_atual: string;
   status: string;
   urgente: boolean;
+  /** Abertura no SAP (aceite da Recepção): marco de abertura aprovado. */
   criado_em: string;
   atualizado_em: string | null;
   retirado_em: string | null;
   retirado_por: string | null;
   responsavel?: string | null;
+  /** Data do pedido no AGHU. */
+  pedido_aghu_em?: string | null;
+  /** Recebimento no AGHU (vazio quando o AGHU não informa). */
+  recebido_aghu_em?: string | null;
   qtd_amostras: number;
   descricao_amostras: string | null;
 }
@@ -115,6 +120,7 @@ export interface AmostraAghu {
   descricao?: string | null;
   status?: string | null;
   status_descricao?: string | null;
+  data_recebimento?: string | null;
 }
 
 /** Pré-visualização da solicitação do AGHU antes de abri-la no SAP. */
@@ -126,7 +132,10 @@ export interface PreviaAghu {
   tipos_exame: string[];
   pendencias: string[];
   urgente: boolean | null;
+  /** Data do pedido no AGHU. */
   data_solicitacao: string | null;
+  /** Recebimento no AGHU (o primeiro item vigente recebido), quando o export trouxer. */
+  data_recebimento?: string | null;
   origem: string | null;
   unidade: string | null;
   especialidade: string | null;
@@ -144,8 +153,12 @@ export interface SolicitacaoAberta {
   cassetes?: { identificacao: string; descricao: string }[];
   id: number;
   identificador_interno: string;
+  solicitacao_aghu?: string | number;
   tipo_exame: string;
   urgente: boolean;
+  criado_em: string;
+  pedido_aghu_em?: string | null;
+  recebido_aghu_em?: string | null;
   amostras: { amostra_aghu: string | number; descricao?: string | null; id_aghu?: string; identificador?: string }[];
 }
 
@@ -168,6 +181,45 @@ export function podeAbrir(previa: PreviaAghu | null): boolean {
   return Boolean(
     previa && previa.tipo_exame && !previa.pendencias?.length && previa.amostras.length && !previa.solicitacao_existente,
   );
+}
+
+/** Itens que a Recepção confere antes do aceite (todos obrigatórios). */
+export const ITENS_CONFERENCIA: ReadonlyArray<{ chave: string; texto: string }> = [
+  { chave: 'paciente', texto: 'Paciente e prontuário conferem com a requisição e as etiquetas do material.' },
+  { chave: 'amostras', texto: 'Quantidade e descrição das amostras conferem com o material recebido.' },
+  { chave: 'exame', texto: 'O tipo de exame e a origem conferem com a requisição.' },
+];
+
+/** O aceite só é liberado com a solicitação apta a abrir e todos os itens da conferência marcados. */
+export function podeAceitar(previa: PreviaAghu | null, conferidos: Readonly<Record<string, boolean>>): boolean {
+  return podeAbrir(previa) && ITENS_CONFERENCIA.every((item) => conferidos[item.chave] === true);
+}
+
+/** Padrão do código interno que será gerado no aceite (o número só é reservado ao aceitar). */
+export function padraoCodigoInterno(tipo: string | null | undefined): string {
+  return tipo ? `${tipo}-NNNN/AA` : '—';
+}
+
+/**
+ * Data que vem do AGHU, sem conversão de fuso (é a hora local registrada no AGHU):
+ * `aaaa-mm-dd` vira `dd/mm/aaaa` e `aaaa-mm-ddThh:mm[:ss]` vira `dd/mm/aaaa hh:mm`.
+ */
+export function formatarDataAghu(iso: string | null | undefined, vazio = 'Não informado no AGHU'): string {
+  if (!iso) return vazio;
+  const [data, hora] = iso.split('T');
+  const dia = formatarData(data);
+  return hora ? `${dia} ${hora.slice(0, 5)}` : dia;
+}
+
+/** As três datas da entrada, sempre separadas: pedido no AGHU, recebimento no AGHU e abertura no SAP. */
+export function datasDaEntrada(dados: {
+  pedido_aghu_em?: string | null; recebido_aghu_em?: string | null; criado_em?: string | null;
+}): { rotulo: string; valor: string }[] {
+  return [
+    { rotulo: 'Pedido no AGHU', valor: formatarDataAghu(dados.pedido_aghu_em) },
+    { rotulo: 'Recebimento no AGHU', valor: formatarDataAghu(dados.recebido_aghu_em) },
+    { rotulo: 'Abertura no SAP', valor: dados.criado_em ? formatarDataHora(dados.criado_em) : 'No aceite' },
+  ];
 }
 
 /** Data `aaaa-mm-dd` em `dd/mm/aaaa`; traço se vazia. */
