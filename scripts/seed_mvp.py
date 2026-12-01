@@ -77,8 +77,8 @@ async def _abrir_todas(provider: SolicitacaoSqliteProvider, aghu: AghuSolicitaca
     return solicitacoes
 
 
-async def _datas_de_recebimento(session, solicitacoes: List[Dict[str, Any]]) -> None:
-    """Espalha o recebimento pelos últimos 4 dias, para a ordem das filas ficar realista."""
+async def _datas_de_abertura(session, solicitacoes: List[Dict[str, Any]]) -> None:
+    """Espalha a abertura no SAP (marco de abertura) pelos últimos 4 dias, para a ordem das filas ficar realista."""
     inicio = datetime.now(timezone.utc) - timedelta(days=4)
     passo = timedelta(days=4) / max(len(solicitacoes), 1)
     for i, solicitacao in enumerate(solicitacoes):
@@ -183,7 +183,7 @@ async def _carga(dsn: str) -> None:
             provider = SolicitacaoSqliteProvider(session)
             aghu = AghuSolicitacaoSimuladoProvider(settings.AGHU_SIMULADO_PATH)
             solicitacoes = await _abrir_todas(provider, aghu)
-            await _datas_de_recebimento(session, solicitacoes)
+            await _datas_de_abertura(session, solicitacoes)
             await _avancar(provider, solicitacoes)
         print(f"Carga concluída: {len(solicitacoes)} solicitações fictícias e {len(USUARIOS)} usuários de demonstração.")
         print("Usuários: " + ", ".join(f"{u} ({p})" for u, p in USUARIOS.items()))

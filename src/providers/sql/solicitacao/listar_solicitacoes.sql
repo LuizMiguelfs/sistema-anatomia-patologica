@@ -1,7 +1,9 @@
--- Solicitações de Exames: "Não retirados" (urgentes no topo, recebimento mais antigo primeiro)
+-- Solicitações de Exames: "Não retirados" (urgentes no topo, abertura no SAP mais antiga primeiro)
 -- e "Retirados" (retirada mais recente primeiro). Nome e prontuário saem cifrados.
+-- `criado_em` é a abertura no SAP (marco aprovado); pedido e recebimento no AGHU vão só para exibição.
 SELECT c.id, c.identificador_interno, c.solicitacao_aghu, c.paciente_nome, c.prontuario_aghu,
        c.responsavel, c.tipo_exame, c.etapa_atual, c.status, c.urgente, c.criado_em, c.atualizado_em, c.retirado_em, c.retirado_por,
+       c.pedido_aghu_em, c.recebido_aghu_em,
        (SELECT COUNT(*) FROM solicitacao_amostras a WHERE a.solicitacao_id = c.id) AS qtd_amostras,
        (SELECT GROUP_CONCAT(COALESCE(a.descricao, 'Amostra ' || a.amostra_aghu), '; ')
           FROM solicitacao_amostras a WHERE a.solicitacao_id = c.id) AS descricao_amostras
