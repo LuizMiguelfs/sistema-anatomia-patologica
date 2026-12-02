@@ -137,8 +137,8 @@ def test_retrato_nao_traz_dados_de_paciente(api):
 
 
 def test_indicadores_contam_so_o_que_o_fluxo_registra(api):
-    """T5.2: "aguardando complementação" = encaminhadas que ainda não voltaram; inconformidade
-    (que o SAP ainda não registra) fica "Não medido" em vez de zero."""
+    """T5.2: "aguardando complementação" = encaminhadas que ainda não voltaram; recusas e não conformidades
+    são contagens observáveis, mesmo quando nenhuma foi registrada."""
     client, ids = api
     sid = ids["101"]  # HP
     assert client.post(f"/api/solicitacoes/{sid}/retirar", json={"username": "ana.recepcao", "password": "admin"}, headers=REC).status_code == 200
@@ -175,4 +175,5 @@ def test_indicadores_contam_so_o_que_o_fluxo_registra(api):
     # O que o fluxo não registra continua "Não medido" (null), nunca zero.
     gerencial = dados["gerencial"]
     assert gerencial["total_inconsistencias"] == gerencial["total_rejeicoes"] == 0
+    assert gerencial["rejeicoes_por_motivo"] == []
     assert gerencial["total_erros_transcricao"] is None

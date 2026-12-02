@@ -37,6 +37,7 @@ interface IndicadoresGerenciais {
   percentual_automacao: number | null;
   percentual_rastreabilidade: number | null;
   total_inconsistencias: number | null;
+  rejeicoes_por_motivo: { motivo: string; quantidade: number }[] | null;
   total_rejeicoes: number | null;
   total_erros_transcricao: number | null;
 }
@@ -233,11 +234,11 @@ onMounted(() => {
           >
             <p class="text-sm font-medium text-gray-500">Não retiradas</p>
             <p class="mt-3 text-3xl font-bold text-gray-800">{{ formatarNumero(resumo.filas.nao_retiradas) }}</p>
-            <p class="mt-2 text-xs text-gray-500">Recebidas no AGHU e ainda na Recepção.</p>
+            <p class="mt-2 text-xs text-gray-500">Abertas no SAP e ainda sem retirada na Recepção.</p>
           </router-link>
 
           <div class="rounded-lg bg-white p-6 shadow-paper">
-            <p class="text-sm font-medium text-gray-500">Urgentes pendentes</p>
+            <p class="text-sm font-medium text-gray-500">Urgentes nas filas de trabalho</p>
             <p class="mt-3 text-3xl font-bold" :class="resumo.filas.urgentes ? 'text-red-700' : 'text-gray-800'">
               {{ formatarNumero(resumo.filas.urgentes) }}
             </p>
@@ -477,7 +478,7 @@ onMounted(() => {
 
           <Card>
             <p class="text-sm text-gray-500">
-              Rejeições
+              Rejeições por motivo
             </p>
             <p class="mt-3 text-2xl font-bold text-gray-800">
               {{
@@ -486,6 +487,13 @@ onMounted(() => {
                 )
               }}
             </p>
+            <p v-if="resumo.gerencial.rejeicoes_por_motivo == null" class="mt-2 text-sm">Distribuição não medida.</p>
+            <ul v-else-if="resumo.gerencial.rejeicoes_por_motivo.length" class="mt-2 space-y-1 text-sm">
+              <li v-for="item in resumo.gerencial.rejeicoes_por_motivo" :key="item.motivo" class="flex justify-between gap-3">
+                <span class="break-words">{{ item.motivo }}</span><strong>{{ formatarNumero(item.quantidade) }}</strong>
+              </li>
+            </ul>
+            <p v-else class="mt-2 text-sm">Nenhuma recusa registrada.</p>
           </Card>
 
           <Card>

@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...helpers.formularios_fase import CAMPO_PRE_LAUDO
 from ...helpers.crypto_helper import cifrar, decifrar, indice_busca, normalizar_prontuario
 from ...helpers.sql_helper import read_sql_file
 from ..interfaces.solicitacao_provider_interface import (
@@ -289,7 +290,10 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
     # --- Revisão, liberação fictícia e arquivamento (T08) -------------------
     async def listar_revisoes(self, limite: int, deslocamento: int) -> List[Dict[str, Any]]:
         """Executa consulta da fila de revisão; dados clínicos não vão para a lista."""
-        return await self._all("solicitacao/listar_revisoes.sql", {"limite": limite, "deslocamento": deslocamento})
+        return await self._all("solicitacao/listar_revisoes.sql", {
+            "limite": limite, "deslocamento": deslocamento,
+            "campos_pre_laudo": json.dumps(CAMPO_PRE_LAUDO),
+        })
 
     async def listar_pendentes_liberacao(self, limite: int, deslocamento: int) -> List[Dict[str, Any]]:
         """Solicitações validadas que aguardam liberação ou arquivamento."""
