@@ -34,6 +34,19 @@
         </p>
       </div>
 
+      <!-- Urgência: por que é urgente e, para os perfis da matriz, marcar/retirar com justificativa -->
+      <UrgenciaSolicitacao
+        :class="form.solicitacao.urgente ? 'border-red-200 bg-red-50' : 'border-gray-200'"
+        :solicitacao-id="form.solicitacao.id"
+        :identificador="form.solicitacao.identificador_interno"
+        :urgente="form.solicitacao.urgente"
+        :origem="form.solicitacao.urgencia_origem ?? null"
+        :motivo="form.solicitacao.urgencia_motivo ?? null"
+        :pode-marcar="!!form.solicitacao.pode_marcar_urgencia"
+        :pode-retirar="!!form.solicitacao.pode_retirar_urgencia"
+        @alterado="urgenciaAlterada"
+      />
+
       <!-- Situação do formulário -->
       <div class="rounded-lg p-3" :class="situacaoClasse">
         <p class="font-medium">{{ situacaoTexto }}</p>
@@ -153,6 +166,7 @@ import Button from './Button.vue';
 import Modal from './Modal.vue';
 import LinhaDoTempo from './LinhaDoTempo.vue';
 import ListaCassetes from './ListaCassetes.vue';
+import UrgenciaSolicitacao from './UrgenciaSolicitacao.vue';
 import type { Cassete } from '../services/cassetes';
 import type { FormularioFase, ValorCampo } from '../services/fases';
 import {
@@ -192,6 +206,20 @@ const situacaoTexto = computed(() => {
 });
 const situacaoClasse = computed(() => (form.value?.situacao === 'CONCLUIDA'
   ? 'bg-green-50 text-green-900' : 'bg-blue-50 text-blue-900'));
+
+/** Depois de marcar/retirar a urgência: recarrega o formulário (sem perder o que foi digitado) e a fila. */
+async function urgenciaAlterada(): Promise<void> {
+  if (!props.solicitacaoId) return;
+  try {
+    const novo = await obterFormulario(props.etapa, props.solicitacaoId);
+    if (form.value) form.value = { ...form.value, solicitacao: novo.solicitacao };
+    aviso.value = novo.solicitacao.urgente ? 'Solicitação marcada como urgente.' : 'Urgência retirada.';
+    versaoHistorico.value += 1;
+    emit('alterado');
+  } catch (e) {
+    erro.value = mensagemErro(e);
+  }
+}
 
 /** Valor do campo como texto para inputs e textareas. */
 function textoDe(nome: string): string {

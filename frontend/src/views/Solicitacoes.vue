@@ -1,7 +1,9 @@
 <!--
   Solicitações de Exames (MVP): abas "Não retirados", "Retirados" e "Arquivados" (em breve).
 
-  - Não retirados: urgentes no topo; depois do recebimento mais antigo para o mais recente.
+  - Não retirados: urgentes no topo; dentro de cada prioridade, da data da solicitação mais antiga para a
+    mais recente (pedido no AGHU ou, sem ele, a abertura no SAP). Alerta com as urgentes que aguardam.
+    Recepção e Preceptoria marcam (ou retiram) a urgência à mão, com justificativa auditada.
   - Retirados: da retirada mais recente para a mais antiga.
   - Só a Recepção marca (ou desfaz) a retirada, sempre com confirmação; o backend registra e audita.
   - A Recepção abre no SAP uma solicitação recebida no AGHU: digita o número, faz a conferência (paciente,
@@ -59,6 +61,8 @@
         </div>
       </div>
 
+      <AlertaUrgencia v-if="situacao === 'NAO_RETIRADO'" :alerta="alerta" onde="retirada na recepção" :demonstracao="demonstracao" />
+
       <p v-if="erro" class="rounded bg-red-50 p-3 text-sm text-red-700" role="alert">{{ erro }}</p>
       <p v-if="aviso" class="rounded bg-green-50 p-3 text-sm text-green-800" role="status">{{ aviso }}</p>
 
@@ -91,7 +95,21 @@
             >
               <td class="px-3 py-3 whitespace-nowrap">
                 <span class="whitespace-nowrap font-mono font-semibold">{{ s.identificador_interno }}</span>
-                <span v-if="s.urgente" class="ml-2 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold uppercase text-white">Urgente</span>
+                <span v-if="s.urgente" class="ml-2 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold uppercase text-white" :title="origemDaUrgencia(s.urgencia_origem, s.urgencia_motivo)">Urgente</span>
+                <span v-if="s.urgente && situacao === 'NAO_RETIRADO'" class="mt-1 block max-w-[16rem] whitespace-normal text-xs text-red-800">{{ origemDaUrgencia(s.urgencia_origem, s.urgencia_motivo) }}</span>
+                <UrgenciaSolicitacao
+                  v-if="situacao === 'NAO_RETIRADO' && podeMarcarUrgencia"
+                  class="mt-1 block"
+                  compacto
+                  :solicitacao-id="s.id"
+                  :identificador="s.identificador_interno"
+                  :urgente="s.urgente"
+                  :origem="s.urgencia_origem ?? null"
+                  :motivo="s.urgencia_motivo ?? null"
+                  :pode-marcar="!s.urgente"
+                  :pode-retirar="s.urgente && s.urgencia_origem === 'MANUAL'"
+                  @alterado="urgenciaAlterada(s)"
+                />
               </td>
               <td class="px-3 py-3 font-mono">{{ s.solicitacao_aghu }}</td>
               <td class="px-3 py-3">{{ s.paciente_nome }}</td>
@@ -105,7 +123,7 @@
                 {{ formatarDataHora(situacao === 'RETIRADO' ? s.retirado_em : situacao === 'ARQUIVADO' ? s.atualizado_em : s.criado_em) }}
                 <span v-if="situacao === 'RETIRADO' && s.retirado_por" class="block text-xs text-gray-500">por {{ s.retirado_por }}</span>
                 <template v-if="situacao === 'NAO_RETIRADO'">
-                  <span class="block text-xs text-gray-500">Pedido no AGHU: {{ formatarDataAghu(s.pedido_aghu_em, '—') }}</span>
+                  <span class="block text-xs text-gray-500">Pedido no AGHU: {{ formatarDataAghu(s.pedido_aghu_em, '— (vale a abertura no SAP)') }}</span>
                   <span class="block text-xs text-gray-500">Recebido no AGHU: {{ formatarDataAghu(s.recebido_aghu_em, '—') }}</span>
                 </template>
               </td>
@@ -330,6 +348,11 @@ import LinhaDoTempo from '../components/LinhaDoTempo.vue';
 import { consultarLaudos, type HistoricoLaudo } from '../services/laudos';
 import { useAuthStore } from '../stores/auth';
 import api from '../services/api';
+import AlertaUrgencia from '../components/AlertaUrgencia.vue';
+import UrgenciaSolicitacao from '../components/UrgenciaSolicitacao.vue';
+import { consultarPermissoes } from '../services/permissoes';
+import type { AlertaUrgencia as Alerta } from '../services/urgencia';
+import { origemDaUrgencia } from '../services/urgencia';
 import type { PreviaAghu, SituacaoRetirada, SolicitacaoAberta, SolicitacaoExame } from '../services/solicitacoes';
 import {
   ITENS_CONFERENCIA, TIPOS_EXAME, abrirSolicitacao, consultarSolicitacaoAghu, datasDaEntrada, desfazerRetirada,
@@ -355,7 +378,7 @@ const descricaoAba = computed(() => situacao.value === 'TODAS' ? 'Localize o exa
   ? 'Solicitações cujo material já saiu da recepção, da retirada mais recente para a mais antiga.'
   : situacao.value === 'ARQUIVADO'
     ? 'Solicitações arquivadas, da mais recente para a mais antiga. O registro oficial do laudo permanece no AGHU.'
-    : 'Solicitações recebidas cujo material ainda está na recepção. Urgências no topo; depois, da abertura no SAP mais antiga para a mais recente.');
+    : 'Solicitações recebidas cujo material ainda está na recepção. Urgências no topo; dentro de cada prioridade, da data da solicitação (pedido no AGHU) mais antiga para a mais recente.');
 
 const filtros = reactive({ busca: '', tipo_exame: '', de: '', ate: '' });
 const itens = ref<SolicitacaoExame[]>([]);
@@ -365,6 +388,23 @@ const carregando = ref(false);
 const erro = ref('');
 const aviso = ref('');
 const totalPaginas = computed(() => Math.max(1, Math.ceil(total.value / LIMITE)));
+const alerta = ref<Alerta | null>(null);
+/** Perfil pode marcar urgência (matriz da API) e o ambiente é de demonstração (dados fictícios). */
+const podeMarcarUrgencia = ref(false);
+const demonstracao = ref(false);
+consultarPermissoes().then((p) => {
+  podeMarcarUrgencia.value = p.usuario.pode_marcar_urgencia;
+  demonstracao.value = p.simulacao_disponivel;
+}).catch(() => { podeMarcarUrgencia.value = false; });
+
+/** Depois de marcar/retirar a urgência: avisa e recarrega a página (a ordem da lista muda). */
+async function urgenciaAlterada(item: SolicitacaoExame): Promise<void> {
+  erro.value = '';
+  aviso.value = item.urgente
+    ? `Urgência da solicitação ${item.identificador_interno} retirada.`
+    : `Solicitação ${item.identificador_interno} marcada como urgente.`;
+  await pesquisar(pagina.value);
+}
 
 const confirmacao = ref<{ item: SolicitacaoExame; acao: 'retirar' | 'desfazer' } | null>(null);
 const processando = ref(false);
@@ -417,6 +457,7 @@ async function pesquisar(novaPagina: number): Promise<void> {
     itens.value = dados.items;
     total.value = dados.total;
     pagina.value = dados.pagina;
+    alerta.value = dados.alerta_urgencia ?? null;
   } catch (e) {
     erro.value = mensagemErro(e, 'Não foi possível carregar as solicitações.');
   } finally {
