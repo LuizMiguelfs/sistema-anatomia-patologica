@@ -1,8 +1,10 @@
--- Fila de uma fase: pendentes da fase (urgentes no topo, entrada mais antiga primeiro) e,
+-- Fila de uma fase: pendentes da fase (urgentes no topo; dentro de cada prioridade, a data da
+-- solicitação mais antiga primeiro: pedido no AGHU ou, sem ele, a abertura no SAP) e,
 -- abaixo, as concluídas nos últimos dias, ainda editáveis (conclusão mais recente primeiro).
 SELECT * FROM (
 SELECT c.id, c.identificador_interno, c.solicitacao_aghu, c.paciente_nome, c.prontuario_aghu,
-       c.responsavel, c.tipo_exame, c.etapa_atual, c.status, c.urgente, c.criado_em,
+       c.responsavel, c.tipo_exame, c.etapa_atual, c.status, c.urgente, c.urgencia_origem, c.urgencia_motivo,
+       c.criado_em, c.pedido_aghu_em, COALESCE(c.pedido_aghu_em, c.criado_em) AS data_solicitacao,
        f.situacao AS situacao_fase, f.salvo_em, f.salvo_por, f.concluido_em, f.concluido_por,
        CASE WHEN c.etapa_atual = :etapa AND c.status <> 'ARQUIVADO' THEN 1 ELSE 0 END AS pendente,
        (SELECT MAX(m.criado_em) FROM solicitacao_movimentacoes m
@@ -24,7 +26,8 @@ SELECT c.id, c.identificador_interno, c.solicitacao_aghu, c.paciente_nome, c.pro
 )
  ORDER BY pendente DESC,
           CASE WHEN pendente = 1 THEN urgente END DESC,
-          CASE WHEN pendente = 1 THEN entrou_em END ASC,
+          CASE WHEN pendente = 1 THEN data_solicitacao END ASC,
+          CASE WHEN pendente = 1 THEN criado_em END ASC,
           concluido_em DESC,
           id
  LIMIT :limite OFFSET :deslocamento;

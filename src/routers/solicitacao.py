@@ -42,6 +42,13 @@ class RetornarIn(BaseModel):
     motivo: str = Field(..., min_length=1, max_length=500)
 
 
+class UrgenciaIn(BaseModel):
+    """Corpo de PUT /api/solicitacoes/{id}/urgencia: marcar (true) ou retirar (false), com justificativa."""
+    model_config = ConfigDict(extra="forbid")
+    urgente: bool
+    motivo: str = Field(..., min_length=1, max_length=500)
+
+
 # --- Saída --------------------------------------------------------------------
 class SolicitacaoResumo(BaseModel):
     """Solicitação na lista da busca."""
@@ -55,6 +62,10 @@ class SolicitacaoResumo(BaseModel):
     criado_em: str  # abertura no SAP: marco de abertura aprovado
     atualizado_em: str
     urgente: Optional[bool] = None
+    urgencia_origem: Optional[str] = None  # TIPO_EXAME (Congelação), AGHU ou MANUAL
+    urgencia_motivo: Optional[str] = None  # justificativa da última marcação/retirada manual
+    urgencia_por: Optional[str] = None
+    urgencia_em: Optional[str] = None
     retirado_em: Optional[str] = None
     retirado_por: Optional[str] = None
     pedido_aghu_em: Optional[str] = None  # data do pedido no AGHU
@@ -84,6 +95,8 @@ class AcoesSolicitacao(BaseModel):
     pode_concluir: bool
     pode_retornar: bool
     destinos_encaminhamento: List[str]
+    pode_marcar_urgencia: bool = False
+    pode_retirar_urgencia: bool = False  # só a urgência marcada no SAP (nunca Congelação ou AGHU)
 
 
 class SolicitacaoDetalhe(SolicitacaoResumo):
@@ -270,6 +283,20 @@ async def retornar(
 ) -> Dict[str, Any]:
     """UC012 / RF015: devolve a solicitação à etapa de origem (motivo obrigatório)."""
     return await solicitacao_controller.retornar_solicitacao(solicitacao_id, dados.motivo, usuario, _ip(request), provider)
+
+
+@router.put("/{solicitacao_id}/urgencia", response_model=SolicitacaoDetalhe)
+async def alterar_urgencia(
+    solicitacao_id: int,
+    dados: UrgenciaIn,
+    request: Request,
+    usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
+    provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider),
+) -> Dict[str, Any]:
+    """Marca ou retira manualmente a urgência (justificativa obrigatória, auditada). Congelação é sempre urgente."""
+    return await solicitacao_controller.alterar_urgencia(
+        solicitacao_id, dados.urgente, dados.motivo, usuario, _ip(request), provider
+    )
 
 
 class DecisaoOcorrencia(BaseModel):

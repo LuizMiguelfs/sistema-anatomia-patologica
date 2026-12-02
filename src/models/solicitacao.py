@@ -42,7 +42,13 @@ class SolicitacaoExame(Base):
     ultima_sincronizacao_aghu = Column(String(40))  # UTC; sem editar a fonte
     etapa_atual = Column(String(30), nullable=False)
     status = Column(String(30), nullable=False)
-    urgente = Column(Boolean, nullable=False, server_default=expression.false())  # CO é sempre urgente
+    urgente = Column(Boolean, nullable=False, server_default=expression.false())  # CO é sempre urgente (trigger)
+    # Por que a solicitação é urgente: TIPO_EXAME (Congelação), AGHU (veio no pedido) ou MANUAL (marcada no SAP).
+    # Motivo, autor e data são os da última marcação/retirada manual; a trilha completa fica em audit_logs.
+    urgencia_origem = Column(String(20))
+    urgencia_motivo = Column(Text)
+    urgencia_por = Column(String(100))
+    urgencia_em = Column(String(40))
     retirado_em = Column(String(40))  # UTC; material retirado da recepção (encerra a etapa RECEPCAO)
     responsavel = Column(String(128))
     retirado_por = Column(String(100))
@@ -69,6 +75,30 @@ def instalar_protecao_codigo_interno(sync_connection: Any) -> None:
     if sync_connection.dialect.name != "sqlite":
         return
     for ddl in _TRIGGERS_SOLICITACAO_SQLITE:
+        sync_connection.execute(text(ddl))
+
+
+#: Congelação é sempre urgente (decisão do setor): o banco recusa gravar uma CO sem urgência.
+_TRIGGERS_URGENCIA_SQLITE = (
+    """CREATE TRIGGER IF NOT EXISTS solicitacoes_exame_congelacao_urgente_ins
+       BEFORE INSERT ON solicitacoes_exame
+       WHEN NEW.tipo_exame = 'CO' AND NEW.urgente = 0
+       BEGIN SELECT RAISE(ABORT, 'Congelacao e sempre urgente: INSERT bloqueado'); END""",
+    """CREATE TRIGGER IF NOT EXISTS solicitacoes_exame_congelacao_urgente_upd
+       BEFORE UPDATE OF urgente, tipo_exame ON solicitacoes_exame
+       WHEN NEW.tipo_exame = 'CO' AND NEW.urgente = 0
+       BEGIN SELECT RAISE(ABORT, 'Congelacao e sempre urgente: UPDATE bloqueado'); END""",
+)
+
+
+def instalar_protecao_urgencia_congelacao(sync_connection: Any) -> None:
+    """
+    Instala os triggers que impedem uma Congelação (CO) sem urgência, mesmo por SQL direto.
+    Idempotente (IF NOT EXISTS). Uso: `await conn.run_sync(instalar_protecao_urgencia_congelacao)`.
+    """
+    if sync_connection.dialect.name != "sqlite":
+        return
+    for ddl in _TRIGGERS_URGENCIA_SQLITE:
         sync_connection.execute(text(ddl))
 
 

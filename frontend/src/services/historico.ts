@@ -62,6 +62,7 @@ export function detalheDoEvento(evento: EventoHistorico): string | null {
     return [campo(evento.dados_novos, 'motivo'), campo(evento.dados_novos, 'explicacao')].filter(Boolean).join(' · ');
   }
   if (acao === 'ATRIBUIR_MACRO' || acao === 'ASSUMIR_EXAME') return campo(evento.dados_novos, 'responsavel');
+  if (acao === 'MARCAR_URGENCIA' || acao === 'RETIRAR_URGENCIA') return campo(evento.dados_novos, 'motivo');
   if (acao === 'DESFAZER_RETIRADA') {
     const origem = campo(evento.dados_anteriores, 'etapa_atual');
     return origem ? `Voltou de ${rotuloEtapa(origem)} para a Recepção` : 'Voltou para a Recepção';

@@ -32,6 +32,12 @@ def test_carga_de_demonstracao_completa_e_espalha_por_todas_as_filas(tmp_path, m
             "SELECT f.solicitacao_id, f.dados FROM solicitacao_fases f "
             "WHERE f.etapa = 'MACROSCOPIA' AND f.situacao = 'CONCLUIDA'"
         ).fetchall()
+        urgencias = con.execute("SELECT urgente, urgencia_origem FROM solicitacoes_exame WHERE urgente = 1").fetchall()
+        assert con.execute("SELECT COUNT(*) FROM solicitacoes_exame WHERE tipo_exame = 'CO' AND urgente = 0").fetchone()[0] == 0
+        manuais = con.execute(
+            "SELECT json_extract(a.dados_novos, '$.etapa_atual'), a.dados_novos FROM audit_logs a "
+            "WHERE a.acao = 'MARCAR_URGENCIA'"
+        ).fetchall()
         amostras = {}
         for sid, numero, descricao in con.execute("SELECT solicitacao_id, amostra_aghu, descricao FROM solicitacao_amostras"):
             amostras.setdefault(sid, []).append({"amostra_aghu": numero, "descricao": descricao})
@@ -41,6 +47,10 @@ def test_carga_de_demonstracao_completa_e_espalha_por_todas_as_filas(tmp_path, m
     assert set(seed_mvp.USUARIOS) <= usuarios
     # Cada fila do MVP fica com pelo menos uma solicitação para a demonstração.
     assert {"RECEPCAO", "MACROSCOPIA", "PROCESSAMENTO", "MICROSCOPIA", "IHQ", "CONGELACAO", "REVISAO"} <= etapas
+    # Alerta de urgência demonstrável: Congelações sempre urgentes e duas marcações manuais auditadas.
+    assert {o for _, o in urgencias} >= {"TIPO_EXAME", "AGHU", "MANUAL"}
+    assert sorted(e for e, _ in manuais) == ["MICROSCOPIA", "RECEPCAO"]
+    assert all("DEMONSTRAÇÃO (fictício)" in json.loads(n)["motivo"] for _, n in manuais)
     # Macroscopia concluída com um cassete para cada amostra (A1, B1...), como o formulário exige.
     assert macros
     for sid, dados in macros:
