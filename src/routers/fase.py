@@ -37,9 +37,13 @@ class ItemFila(BaseModel):
     tipo_exame: str
     etapa_atual: str
     urgente: bool
+    urgencia_origem: Optional[str] = None  # TIPO_EXAME (Congelação), AGHU ou MANUAL
+    urgencia_motivo: Optional[str] = None
     pendente: bool
     situacao_fase: Optional[str] = None
     entrou_em: Optional[str] = None
+    pedido_aghu_em: Optional[str] = None  # data do pedido no AGHU
+    data_solicitacao: Optional[str] = None  # critério da fila: pedido no AGHU ou, sem ele, abertura no SAP
     salvo_em: Optional[str] = None
     salvo_por: Optional[str] = None
     concluido_em: Optional[str] = None
@@ -50,12 +54,19 @@ class ItemFila(BaseModel):
     descricao_amostras: Optional[str] = None
 
 
+class AlertaUrgencia(BaseModel):
+    """Urgentes aguardando na fila toda (independe dos filtros e da página)."""
+    urgentes: int
+    mais_antiga_solicitada_em: Optional[str] = None
+
+
 class PaginaFila(BaseModel):
     """Página da fila da fase."""
     items: List[ItemFila]
     total: int
     pagina: int
     limite: int
+    alerta_urgencia: AlertaUrgencia
 
 
 def _ip(request: Request) -> Optional[str]:

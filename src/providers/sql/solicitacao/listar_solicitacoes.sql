@@ -1,8 +1,9 @@
--- Solicitações de Exames: "Não retirados" (urgentes no topo, abertura no SAP mais antiga primeiro)
+-- Solicitações de Exames: "Não retirados" (urgentes no topo; dentro de cada prioridade, a data da solicitação
+-- mais antiga primeiro: pedido no AGHU ou, sem ele, a abertura no SAP)
 -- e "Retirados" (retirada mais recente primeiro). Nome e prontuário saem cifrados.
 -- `criado_em` é a abertura no SAP (marco aprovado); pedido e recebimento no AGHU vão só para exibição.
 SELECT c.id, c.identificador_interno, c.solicitacao_aghu, c.paciente_nome, c.prontuario_aghu,
-       c.responsavel, c.tipo_exame, c.etapa_atual, c.status, c.urgente, c.criado_em, c.atualizado_em, c.retirado_em, c.retirado_por,
+       c.responsavel, c.tipo_exame, c.etapa_atual, c.status, c.urgente, c.urgencia_origem, c.urgencia_motivo, c.criado_em, c.atualizado_em, c.retirado_em, c.retirado_por,
        c.pedido_aghu_em, c.recebido_aghu_em,
        (SELECT COUNT(*) FROM solicitacao_amostras a WHERE a.solicitacao_id = c.id) AS qtd_amostras,
        (SELECT GROUP_CONCAT(COALESCE(a.descricao, 'Amostra ' || a.amostra_aghu), '; ')
@@ -20,6 +21,7 @@ SELECT c.id, c.identificador_interno, c.solicitacao_aghu, c.paciente_nome, c.pro
         OR c.identificador_interno = :busca_identificador
         OR c.prontuario_indice = :busca_prontuario)
  ORDER BY CASE WHEN :situacao = 'NAO_RETIRADO' THEN c.urgente END DESC,
+          CASE WHEN :situacao = 'NAO_RETIRADO' THEN COALESCE(c.pedido_aghu_em, c.criado_em) END ASC,
           CASE WHEN :situacao = 'NAO_RETIRADO' THEN c.criado_em END ASC,
           CASE WHEN :situacao = 'RETIRADO' THEN c.retirado_em END DESC,
           CASE WHEN :situacao = 'ARQUIVADO' THEN c.atualizado_em END DESC,

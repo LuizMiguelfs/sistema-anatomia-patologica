@@ -31,6 +31,14 @@ class SolicitacaoProviderInterface(ABC):
         """Atribui a um profissional ativo se a fase e a atribuição ainda conferem."""
         raise NotImplementedError
 
+    async def alterar_urgencia(self, solicitacao_id: int, dados: Dict[str, Any]) -> bool:
+        """Grava a marcação/retirada manual da urgência se ela ainda está como foi lida (sem commit)."""
+        raise NotImplementedError
+
+    async def resumo_urgentes(self, etapa: str) -> Dict[str, Any]:
+        """Alerta de urgência da fila: quantas urgentes aguardam na etapa e a solicitação mais antiga."""
+        raise NotImplementedError
+
     @abstractmethod
     async def commit(self) -> None:
         """Confirma a transação."""

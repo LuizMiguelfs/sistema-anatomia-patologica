@@ -34,6 +34,8 @@ class SolicitacaoItem(BaseModel):
     etapa_atual: str
     status: str
     urgente: bool
+    urgencia_origem: Optional[str] = None  # TIPO_EXAME (Congelação), AGHU ou MANUAL
+    urgencia_motivo: Optional[str] = None
     criado_em: str  # abertura no SAP: marco de abertura aprovado
     atualizado_em: Optional[str] = None
     retirado_em: Optional[str] = None
@@ -45,12 +47,19 @@ class SolicitacaoItem(BaseModel):
     descricao_amostras: Optional[str] = None
 
 
+class AlertaUrgencia(BaseModel):
+    """Urgentes aguardando retirada (independe dos filtros e da página)."""
+    urgentes: int
+    mais_antiga_solicitada_em: Optional[str] = None
+
+
 class PaginaSolicitacoes(BaseModel):
     """Página de solicitações."""
     items: List[SolicitacaoItem]
     total: int
     pagina: int
     limite: int
+    alerta_urgencia: Optional[AlertaUrgencia] = None  # só em "Não retirados"
 
 
 class CredencialResponsavel(BaseModel):

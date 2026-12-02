@@ -1,8 +1,9 @@
 """Controller das fases do setor (MVP): fila de trabalho e formulário de cada fase.
 
 Regras (decididas com a equipe):
-* A fila mostra só as solicitações que estão naquela fase agora; urgentes no topo e, abaixo,
-  da entrada mais antiga para a mais recente.
+* A fila mostra só as solicitações que estão naquela fase agora; urgentes no topo e, dentro de
+  cada prioridade, da data da solicitação mais antiga para a mais recente (pedido no AGHU ou,
+  sem ele, a abertura no SAP). Um alerta conta as urgentes que aguardam na fila.
 * Concluídas continuam na mesma lista por DIAS_EDICAO_APOS_CONCLUSAO dias, para edição.
 * "Salvar" grava o formulário sem exigir obrigatórios. "Concluído" exige os obrigatórios e
   envia a solicitação para a próxima fase (ou de volta à fase de origem, se ela veio por
@@ -23,7 +24,7 @@ from ..helpers.macroscopia_cassetes import normalizar_cassetes, validar_dados_ma
 from ..providers.interfaces.solicitacao_provider_interface import SolicitacaoProviderInterface
 from .solicitacao_controller import (
     STATUS_ARQUIVADO, _agora, _solicitacao_ou_404, _esta_em_desvio, _exigir_sem_pendencias, _gravar,
-    _login, _perfil, _status_derivado,
+    _login, _perfil, _status_derivado, acoes_urgencia, alerta_urgencia,
 )
 from .retirada_controller import normalizar_filtros_busca
 
@@ -78,7 +79,7 @@ def formularios() -> List[Dict[str, Any]]:
 async def listar_fila(
     etapa: str, filtros: Dict[str, Any], pagina: int, limite: int, provider: SolicitacaoProviderInterface,
 ) -> Dict[str, Any]:
-    """Pendentes da fase e concluídas recentes (ainda editáveis), paginadas."""
+    """Pendentes da fase e concluídas recentes (ainda editáveis), paginadas, com o alerta de urgência."""
     fase = _fase_ou_404(etapa)
     pagina = max(pagina, 1)
     limite = min(max(limite, 1), 100)
@@ -94,6 +95,7 @@ async def listar_fila(
             for i in itens
         ],
         "total": total, "pagina": pagina, "limite": limite,
+        "alerta_urgencia": await alerta_urgencia(fase["etapa"], provider),
     }
 
 
@@ -199,7 +201,11 @@ async def obter_fase(
             "solicitacao_aghu": solicitacao["solicitacao_aghu"], "paciente_nome": solicitacao["paciente_nome"],
             "prontuario_aghu": solicitacao.get("prontuario_aghu"), "tipo_exame": solicitacao["tipo_exame"],
             "etapa_atual": solicitacao["etapa_atual"], "urgente": bool(solicitacao.get("urgente")),
+            "urgencia_origem": solicitacao.get("urgencia_origem"), "urgencia_motivo": solicitacao.get("urgencia_motivo"),
+            "urgencia_por": solicitacao.get("urgencia_por"), "urgencia_em": solicitacao.get("urgencia_em"),
+            "pedido_aghu_em": solicitacao.get("pedido_aghu_em"), "criado_em": solicitacao.get("criado_em"),
             "amostras": identificar_amostras(solicitacao, amostras),
+            **acoes_urgencia(solicitacao, usuario),
         },
         "situacao": registro["situacao"] if registro else None,
         "dados": registro["dados"] if registro else {},

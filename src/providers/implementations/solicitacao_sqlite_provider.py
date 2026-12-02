@@ -86,6 +86,18 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
         })
         return result.rowcount == 1
 
+    async def alterar_urgencia(self, solicitacao_id: int, dados: Dict[str, Any]) -> bool:
+        """Executa `solicitacao/alterar_urgencia.sql`; False se outra estação mudou a urgência antes."""
+        result = await self.session.execute(
+            text(get_sql_query("solicitacao/alterar_urgencia.sql")), {**dados, "solicitacao_id": solicitacao_id},
+        )
+        return result.rowcount == 1
+
+    async def resumo_urgentes(self, etapa: str) -> Dict[str, Any]:
+        """Executa `solicitacao/resumo_urgentes.sql`."""
+        row = await self._one("solicitacao/resumo_urgentes.sql", {"etapa": etapa})
+        return {"urgentes": int((row or {}).get("urgentes") or 0), "mais_antiga": (row or {}).get("mais_antiga")}
+
     # --- Transação ---------------------------------------------------------
     async def commit(self) -> None:
         """Confirma a transação da sessão."""
