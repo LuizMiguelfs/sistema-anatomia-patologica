@@ -17,12 +17,18 @@ class ResumoOperacional(BaseModel):
     aguardando_complementacao: int | None = Field(default=None, ge=0)
 
 
+class RejeicoesPorMotivo(BaseModel):
+    motivo: str
+    quantidade: int = Field(gt=0)
+
+
 class IndicadoresGerenciais(BaseModel):
     tempo_medio_liberacao_horas: float | None = Field(default=None, ge=0)
     percentual_cumprimento_prazo: float | None = Field(default=None, ge=0, le=100)
     percentual_automacao: float | None = Field(default=None, ge=0, le=100)
     percentual_rastreabilidade: float | None = Field(default=None, ge=0, le=100)
     total_inconsistencias: int | None = Field(default=None, ge=0)
+    rejeicoes_por_motivo: list[RejeicoesPorMotivo] | None = None
     total_rejeicoes: int | None = Field(default=None, ge=0)
     total_erros_transcricao: int | None = Field(default=None, ge=0)
 

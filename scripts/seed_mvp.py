@@ -22,7 +22,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from src.config import settings
-from src.controllers import fase_controller, retirada_controller, solicitacao_controller
+from src.controllers import ocorrencia_controller, fase_controller, retirada_controller, solicitacao_controller
 from src.helpers.macroscopia_cassetes import amostras_com_codigo
 from src.models.authorized_user import AuthorizedUser
 from src.providers.implementations.aghu_solicitacao_simulado_provider import AghuSolicitacaoSimuladoProvider
@@ -82,7 +82,17 @@ async def _usuarios(session) -> None:
 async def _abrir_todas(provider: SolicitacaoSqliteProvider, aghu: AghuSolicitacaoSimuladoProvider) -> List[Dict[str, Any]]:
     """Abre todas as solicitações fictícias (recebidas), como a Recepção faria."""
     solicitacoes = []
-    for numero in aghu.listar_numeros():
+    # Três recusas fictícias permanecem no histórico após a correção pelo setor de origem.
+    motivos = ["Identificação incompleta", "Frasco inadequado", "Identificação incompleta"]
+    for indice, numero in enumerate(aghu.listar_numeros()):
+        if indice < len(motivos):
+            triagem = await ocorrencia_controller.registrar(
+                numero, "RECUSADA", motivos[indice], "", None, REC, "127.0.0.1", provider, aghu,
+            )
+            await ocorrencia_controller.registrar(
+                numero, "REAPRESENTADA", "Material corrigido pelo setor", "", triagem["itens"][-1]["id"],
+                REC, "127.0.0.1", provider, aghu,
+            )
         solicitacoes.append(await solicitacao_controller.abrir_solicitacao(numero, REC, "127.0.0.1", provider, aghu))
     return solicitacoes
 
