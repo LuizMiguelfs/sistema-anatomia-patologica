@@ -43,18 +43,31 @@ O BPMN menciona peça oriunda do SUS ou HC e o documento de negócio prevê flux
 | Indicador | Fórmula / período / corte | Nesta versão |
 | --- | --- | --- |
 | **Total de casos** | `COUNT` de casos `ativo=1` cadastrados desde início do SAP, qualquer status. | Real |
-| **Casos pendentes** | Casos ativos cujo `status != ARQUIVADO`, todas as etapas. | Real; **não** significa inconformidade |
+| **Casos pendentes** | Solicitações ativas em todas as etapas, exceto arquivadas, devolvidas e canceladas. | Real; **não** significa inconformidade |
 | **Casos atrasados** | Pendentes cujo `(agora UTC - casos.criado_em) > prazo_horas[tipo]`, em **horas corridas**. | Real apenas quando há prazo configurado **para todos os pendentes** e timestamps válidos; senão `null`. |
-| **Aguardando complementação** | Futuramente: pendências estruturadas de IHQ/revisão/rede externa em aberto. | `null` — inexiste um evento confiável de pedido/retorno. |
+| **Aguardando complementação** | Encaminhamentos registrados no SAP que ainda aguardam retorno da etapa de destino. | Contagem local. |
 | **Tempo médio de liberação** | Futuramente: `AVG(data_hora_liberacao_laudo_aghu - data_hora_recebimento_amostra)` em horas; definir elegibilidade por exame/período. | `null`: sem os dois timestamps necessários. |
 | **Cumprimento de prazo** | Futuramente: `100 × laudos liberados dentro do SLA / laudos liberados elegíveis` por período/tipo, com política de pausas. | `null`; **não** calcular a partir de arquivamentos. |
 | **Automação de dados** | Futuramente: `100 × campos obtidos automaticamente da origem / campos elegíveis de integração` com eventos mensurados. | `null`. |
 | **Rastreabilidade** | Futuramente: `100 × casos com cadeia mínima de eventos peça→bloco→lâmina→laudo / casos elegíveis`. | `null`. |
-| **Inconsistências** | `COUNT` de `caso_inconformidades.situacao = 'ABERTA'` associadas a casos ativos. | Real; exibe inconformidades **abertas**, não qualquer erro. |
-| **Rejeições** | Futuramente: número de materiais formalmente rejeitados segundo causa, registro e período. | `null`. |
+| **Inconsistências** | Ocorrências abertas na triagem ou em solicitações em andamento. | Contagem local. |
+| **Rejeições** | Eventos de recusa antes do aceite, agrupados pelo motivo registrado desde o início da trilha. | Contagem local. Reapresentação posterior preserva a recusa original. |
 | **Erros de transcrição** | Futuramente: número de divergências verificadas e classificadas como transcrição. | `null`. |
 
 **Convenções:** `0` = zero eventos conhecidos; `null` = não medido / não configurado. A data “Atualizado em” é a da consulta ao painel, **não** a da sincronização do AGHU. A fonte é `banco_dados` para dados locais reais e `demonstracao` somente no provedor de demonstração, que não é mais o padrão da API.
+
+### Medição da demonstração em 2 de dezembro de 2026
+
+A carga fictícia de 44 exames gerou 10 solicitações na recepção. Nas filas havia 6 em Macroscopia, 2 em Congelação, 7 em Processamento, 4 em IHQ, 9 em Microscopia e 3 em Revisão de Lâmina. A conferência pelas listas da API encontrou 5 urgências nas filas de trabalho e 3 pré-laudos aguardando validação. Os 3 eventos de recusa permaneceram na auditoria após a reapresentação: 2 por identificação incompleta e 1 por frasco inadequado. A carga terminou com zero não conformidades abertas. O indicador de atrasos ficou sem medição por falta de prazos configurados.
+
+| Consulta autenticada | Mediana | Percentil 95 |
+| --- | ---: | ---: |
+| Busca por código interno | 3,40 ms | 5,11 ms |
+| Busca por número AGHU | 3,69 ms | 5,49 ms |
+| Busca por prontuário | 2,38 ms | 7,18 ms |
+| Resumo do painel | 1,81 ms | 2,74 ms |
+
+Para reproduzir na raiz do projeto, execute `python -m pytest -qs tests/test_demonstracao_painel.py`. O teste migra um SQLite temporário, aplica a carga simulada e mede o tempo até receber a resposta completa via FastAPI TestClient. Cada consulta teve 5 chamadas de aquecimento e 60 medidas sequenciais com uma sessão autenticada. O p95 das quatro consultas ficou abaixo dos 3 segundos propostos em RNF008 nesta execução local. A medição cobre a API com um cliente, sem latência de rede hospitalar, renderização no navegador ou concorrência de produção.
 
 **SLA de exemplo não é SLA clínico.** Nenhum prazo foi inventado. No `.env`, `SAP_PRAZOS_EXAME_HORAS={}` por padrão. Quando a Chefia aprovar valores e o evento inicial, preencher JSON como `{"HP": 120, "CO": 3}` **apenas se esses números forem formalmente aprovados**; os números deste exemplo ilustram somente a sintaxe e não constituem recomendação de prazo.
 

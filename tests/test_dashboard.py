@@ -68,6 +68,11 @@ async def _conferir_painel(dsn: str) -> None:
     from src.providers.implementations.dashboard_sqlite_provider import DashboardSqliteProvider
 
     engine = create_async_engine(dsn)
+    async with async_sessionmaker(engine)() as sess:
+        vazio = await DashboardSqliteProvider(sess).obter_resumo()
+        assert vazio.operacional.solicitacoes_atrasadas is None
+        assert vazio.gerencial.total_rejeicoes == 0
+        assert vazio.gerencial.rejeicoes_por_motivo == []
     async with engine.begin() as conn:
         await conn.execute(text("""
             INSERT INTO solicitacoes_exame(identificador_interno, solicitacao_aghu, paciente_codigo_aghu, paciente_nome,
