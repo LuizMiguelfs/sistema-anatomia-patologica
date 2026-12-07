@@ -7,6 +7,7 @@
 import api from './api';
 import { amostrasComCodigo, mensagemDoErro, normalizarCassetes, validarCassetes } from './cassetes';
 import type { AmostraAghu, Cassete } from './cassetes';
+import type { AlertaUrgencia } from './urgencia';
 
 export type TipoCampo = 'texto' | 'texto_longo' | 'numero' | 'sim_nao' | 'opcao' | 'cassetes';
 export type ValorCampo = string | number | boolean | null | Cassete[];
@@ -42,9 +43,16 @@ export interface ItemFila {
   tipo_exame: string;
   etapa_atual: string;
   urgente: boolean;
+  /** Por que é urgente: TIPO_EXAME (Congelação), AGHU ou MANUAL. */
+  urgencia_origem?: string | null;
+  urgencia_motivo?: string | null;
   pendente: boolean;
   situacao_fase: 'RASCUNHO' | 'CONCLUIDA' | null;
   entrou_em: string | null;
+  /** Data do pedido no AGHU. */
+  pedido_aghu_em?: string | null;
+  /** Critério da fila: pedido no AGHU ou, sem ele, a abertura no SAP. */
+  data_solicitacao?: string | null;
   salvo_em: string | null;
   salvo_por: string | null;
   concluido_em: string | null;
@@ -60,6 +68,8 @@ export interface PaginaFila {
   total: number;
   pagina: number;
   limite: number;
+  /** Urgentes aguardando na fila toda (independe dos filtros e da página). */
+  alerta_urgencia?: AlertaUrgencia;
 }
 
 /** Amostra da solicitação: ID na origem (`<solicitação AGHU>-<amostra>`) e rótulo no SAP (`HP-0001/26-A2`). */
@@ -83,6 +93,15 @@ export interface FormularioFase {
     tipo_exame: string;
     etapa_atual: string;
     urgente: boolean;
+    urgencia_origem?: string | null;
+    urgencia_motivo?: string | null;
+    urgencia_por?: string | null;
+    urgencia_em?: string | null;
+    pedido_aghu_em?: string | null;
+    criado_em?: string | null;
+    /** O perfil logado pode marcar / retirar a urgência (a API confere de novo). */
+    pode_marcar_urgencia?: boolean;
+    pode_retirar_urgencia?: boolean;
     amostras: AmostraSolicitacao[];
   };
   situacao: 'RASCUNHO' | 'CONCLUIDA' | null;
@@ -103,7 +122,7 @@ export async function listarFases(): Promise<DefinicaoFase[]> {
   return (await api.get<DefinicaoFase[]>('/api/fases')).data;
 }
 
-/** Fila da fase: pendentes (urgentes no topo, mais antigo primeiro) e concluídas recentes. */
+/** Fila da fase: pendentes (urgentes no topo; dentro de cada prioridade, a data da solicitação mais antiga primeiro) e concluídas recentes. */
 export async function listarFila(
   etapa: string, filtros: { tipo_exame?: string; busca?: string }, pagina = 1, limite = 50,
 ): Promise<PaginaFila> {

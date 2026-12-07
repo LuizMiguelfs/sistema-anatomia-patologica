@@ -1,5 +1,15 @@
 # Registro de alterações — pacote de refino
 
+## Não lançado — Urgência e ordenação das filas
+
+- **Congelação sempre urgente:** na abertura, na API (409 ao tentar retirar) e no banco (triggers `solicitacoes_exame_congelacao_urgente_*`). A migração `20261202_urgencia` corrige Congelações antigas sem urgência.
+- **Origem da urgência:** `urgencia_origem` (`TIPO_EXAME`, `AGHU` ou `MANUAL`), exibida nas filas e no formulário da fase.
+- **Marcação manual auditada:** `PUT /api/solicitacoes/{id}/urgencia` para Recepção e Preceptoria (`marcar_urgencia` na matriz de permissões), com justificativa obrigatória. Grava `MARCAR_URGENCIA`/`RETIRAR_URGENCIA` em `audit_logs` (NEGOCIO_CLINICO, antes e depois, IP) e aparece na linha do tempo. Só a urgência manual pode ser retirada; a do AGHU e a da Congelação, não.
+- **Ordenação:** urgentes no topo e, dentro de cada prioridade, a data da solicitação mais antiga primeiro (pedido no AGHU ou, sem ele, a abertura no SAP) em Não retirados, nas filas das fases, em Revisão e em Aguardando liberação. Antes, as fases ordenavam pela entrada na fase. A fila da fase ganha a coluna "Solicitado em".
+- **Alerta de urgência:** Não retirados e cada fila de fase mostram quantas urgentes aguardam (na fila toda, sem filtros) e a data da solicitação mais antiga; em demonstração, o alerta leva o selo "Demonstração · dados fictícios".
+- **Carga de demonstração:** além das Congelações e dos pedidos urgentes do AGHU simulado, duas marcações manuais fictícias (Não retirados e Microscopia), pelas regras do sistema e com auditoria.
+- Pendente: aceite da Chefia do UACAP sobre quem marca urgência e sobre usar o pedido no AGHU como data da solicitação na ordem das filas (o marco dos prazos continua sendo a abertura no SAP).
+
 ## Não lançado — Entrada da solicitação e código interno
 
 - **Conferência antes do aceite:** no modal "Abrir solicitação do AGHU", a Recepção marca três itens (paciente/prontuário, amostras, exame/origem) antes de liberar **Aceitar e abrir no SAP**.

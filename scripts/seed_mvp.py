@@ -1,5 +1,8 @@
 """Carga de DEMONSTRAÇÃO do MVP: usuários por perfil e solicitações FICTÍCIAS em várias fases.
 
+Inclui o alerta de urgência: Congelações (sempre urgentes), pedidos urgentes do AGHU simulado e
+duas marcações manuais fictícias, com justificativa e auditoria, em "Não retirados" e na Microscopia.
+
 Usa as mesmas regras do sistema (controllers), então tudo fica com movimentação e auditoria.
 Só roda fora de produção, com o AGHU SIMULADO e num banco sem solicitações.
 
@@ -59,6 +62,11 @@ PROC_HP = {"inicio": "Histotécnico", "qtd_blocos": 1, "qtd_laminas": 2, "colora
 PROC_CITO = {"material_liquido": True, "cell_block": False, "qtd_laminas": 2, "coloracao": "Papanicolaou"}
 MICRO = {"pre_laudo": "Mucosa com processo inflamatório crônico inespecífico.",
          "diagnostico": "Processo inflamatório crônico inespecífico. Ausência de malignidade nesta amostra."}
+
+
+#: Marcações manuais de urgência da demonstração (justificativas fictícias, identificadas como tal).
+MOTIVO_URGENCIA_RECEPCAO = "DEMONSTRAÇÃO (fictício): paciente com cirurgia oncológica agendada; solicitante pediu prioridade."
+MOTIVO_URGENCIA_PATOLOGISTA = "DEMONSTRAÇÃO (fictício): suspeita de malignidade; definir conduta na reunião clínica."
 
 
 def _argumentos() -> argparse.Namespace:
@@ -176,6 +184,30 @@ async def _avancar(provider: SolicitacaoSqliteProvider, solicitacoes: List[Dict[
             await retirar(solicitacao)
 
 
+async def _urgencias_manuais(provider: SolicitacaoSqliteProvider, solicitacoes: List[Dict[str, Any]]) -> None:
+    """Marca manualmente duas urgências fictícias, pelas regras do sistema (perfil, justificativa e auditoria).
+
+    Na Recepção, a HP não retirada com o pedido mais recente: sobe para o bloco das urgentes e mostra
+    que, dentro dele, a ordem segue a data da solicitação. Na Microscopia, uma HP aguardando o patologista.
+    """
+    atuais = [await provider.buscar_por_id(s["id"]) for s in solicitacoes]
+    candidatas = {
+        etapa: sorted(
+            (s for s in atuais if s["tipo_exame"] == "HP" and s["etapa_atual"] == etapa and not s["urgente"]),
+            key=lambda s: (s.get("pedido_aghu_em") or s["criado_em"], s["id"]),
+        )
+        for etapa in ("RECEPCAO", "MICROSCOPIA")
+    }
+    if candidatas["RECEPCAO"]:
+        await solicitacao_controller.alterar_urgencia(
+            candidatas["RECEPCAO"][-1]["id"], True, MOTIVO_URGENCIA_RECEPCAO, REC, "127.0.0.1", provider,
+        )
+    if candidatas["MICROSCOPIA"]:
+        await solicitacao_controller.alterar_urgencia(
+            candidatas["MICROSCOPIA"][0]["id"], True, MOTIVO_URGENCIA_PATOLOGISTA, PAT, "127.0.0.1", provider,
+        )
+
+
 def main() -> None:
     """Valida o ambiente, aplica as migrações e executa a carga de demonstração."""
     args = _argumentos()
@@ -205,6 +237,7 @@ async def _carga(dsn: str) -> None:
             solicitacoes = await _abrir_todas(provider, aghu)
             await _datas_de_abertura(session, solicitacoes)
             await _avancar(provider, solicitacoes)
+            await _urgencias_manuais(provider, solicitacoes)
         print(f"Carga concluída: {len(solicitacoes)} solicitações fictícias e {len(USUARIOS)} usuários de demonstração.")
         print("Usuários: " + ", ".join(f"{u} ({p})" for u, p in USUARIOS.items()))
     finally:

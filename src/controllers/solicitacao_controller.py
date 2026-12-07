@@ -1,7 +1,7 @@
 """Controller do módulo de Solicitações (fluxo principal de negócio do SAP).
 
-Cobre: UC002 (abrir solicitação), UC019 (buscar solicitações), UC012 (encaminhar/retornar)
-e UC018 (histórico). Concluir uma etapa (UC017) só acontece pela retirada, na Recepção
+Cobre: UC002 (abrir solicitação), UC019 (buscar solicitações), UC012 (encaminhar/retornar),
+UC018 (histórico) e a marcação manual de urgência. Concluir uma etapa (UC017) só acontece pela retirada, na Recepção
 (``retirada_controller``), ou pelo "Concluído" do formulário de cada fase (``fase_controller``),
 que exige os campos obrigatórios (RN-03).
 
@@ -23,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from ..helpers.aghu_csv_helper import identificar_amostras
 from ..helpers.audit_helper import registrar_auditoria
 from ..helpers.formularios_fase import FASES_POR_ETAPA
+from ..helpers.matriz_permissoes import MARCAR_URGENCIA
 from ..providers.interfaces.aghu_solicitacao_provider_interface import AghuSolicitacaoProviderInterface
 from ..providers.interfaces.solicitacao_provider_interface import SolicitacaoProviderInterface
 
@@ -30,8 +31,12 @@ logger = logging.getLogger("solicitacoes")
 
 #: Tipos com fluxo no SAP. IHQ e RL (Revisão de Lâmina) entram no MVP com fila própria.
 TIPOS_EXAME = {"HP", "CO", "CG", "CCV", "IHQ", "RL"}
-#: Tipos sempre urgentes (decisão do setor: Congelação).
+#: Tipos sempre urgentes (decisão do setor: Congelação). O banco também recusa uma CO sem urgência.
 TIPOS_SEMPRE_URGENTES = {"CO"}
+#: Por que a solicitação é urgente (`urgencia_origem`).
+URGENCIA_TIPO_EXAME = "TIPO_EXAME"
+URGENCIA_AGHU = "AGHU"
+URGENCIA_MANUAL = "MANUAL"
 ETAPA_ARQUIVO = "ARQUIVO"
 STATUS_EM_ANDAMENTO = "EM_ANDAMENTO"
 STATUS_ARQUIVADO = "ARQUIVADO"
@@ -215,6 +220,15 @@ def _tipo_aghu(cabecalho: Dict[str, Any]) -> str:
     return tipo
 
 
+def _origem_urgencia_na_abertura(tipo: str, cabecalho: Dict[str, Any]) -> Optional[str]:
+    """Origem da urgência na abertura: Congelação (sempre), pedido urgente no AGHU, ou None (não urgente)."""
+    if tipo in TIPOS_SEMPRE_URGENTES:
+        return URGENCIA_TIPO_EXAME
+    if bool(cabecalho.get("urgente")):
+        return URGENCIA_AGHU
+    return None
+
+
 def _validar_solicitacao(numero_aghu: str) -> str:
     """Número da solicitação só com dígitos; 422 caso contrário."""
     numero = (numero_aghu or "").strip()
@@ -299,6 +313,8 @@ async def abrir_solicitacao(
 
     agora = _agora()
     login = _login(usuario)
+    origem_urgencia = _origem_urgencia_na_abertura(tipo, cabecalho)
+    urgente = origem_urgencia is not None
     try:
         # Número sequencial por sigla e ano, reservado na mesma transação da solicitação.
         ano = _ano_local()
@@ -316,7 +332,8 @@ async def abrir_solicitacao(
                 "recebido_aghu_em": _data_aghu(cabecalho.get("data_recebimento")),
                 "etapa_atual": etapa_inicial,
                 "status": _status_derivado(etapa_inicial),
-                "urgente": tipo in TIPOS_SEMPRE_URGENTES or bool(cabecalho.get("urgente")),
+                "urgente": urgente,
+                "urgencia_origem": origem_urgencia,
                 "usuario": login,
                 "agora": agora,
             }
@@ -335,7 +352,7 @@ async def abrir_solicitacao(
             novos={
                 "identificador_interno": identificador, "solicitacao_aghu": numero,
                 "tipo_exame": tipo, "etapa_atual": etapa_inicial, "amostras": len(amostras),
-                "aberto_em": agora,
+                "aberto_em": agora, "urgente": urgente, "urgencia_origem": origem_urgencia,
                 "pedido_aghu_em": _data_aghu(cabecalho.get("data_solicitacao")),
                 "recebido_aghu_em": _data_aghu(cabecalho.get("data_recebimento")),
             },
@@ -397,6 +414,7 @@ async def obter_solicitacao(solicitacao_id: int, usuario: Dict[str, Any], provid
         tem_saida = em_desvio or bool(await provider.destinos(solicitacao["tipo_exame"], etapa, "AVANCO"))
         pode_concluir = bool(fase and perfil in fase["concluir"] and not arquivado and tem_saida)
     macro = await provider.buscar_fase(solicitacao_id, "MACROSCOPIA")
+    urgencia = acoes_urgencia(solicitacao, usuario)
     return {
         "cassetes": (macro["dados"].get("cassetes") or []) if macro else [],
         **solicitacao,
@@ -405,6 +423,7 @@ async def obter_solicitacao(solicitacao_id: int, usuario: Dict[str, Any], provid
             "pode_concluir": pode_concluir,
             "pode_retornar": bool(responsavel and em_desvio),
             "destinos_encaminhamento": destinos if responsavel else [],
+            **urgencia,
         },
     }
 
@@ -593,3 +612,81 @@ async def sincronizar_dados_aghu(
         logger.error("Falha em SINCRONIZAR_CADASTRO_AGHU: %s", erro.__class__.__name__)
         raise
     return await obter_solicitacao(solicitacao_id, usuario, provider)
+
+
+# --------------------------------------------------------------------------- #
+# Urgência: Congelação sempre urgente e marcação manual auditada               #
+# --------------------------------------------------------------------------- #
+#: Situações em que a urgência não muda mais (o material já saiu do fluxo de trabalho).
+STATUS_SEM_URGENCIA = STATUS_ENCERRADOS | {"LAUDO_LIBERADO"}
+
+
+def acoes_urgencia(solicitacao: Dict[str, Any], usuario: Dict[str, Any]) -> Dict[str, bool]:
+    """O que o perfil pode fazer com a urgência desta solicitação (a API confere de novo ao gravar)."""
+    pode = _perfil(usuario) in MARCAR_URGENCIA and solicitacao["status"] not in STATUS_SEM_URGENCIA
+    urgente = bool(solicitacao.get("urgente"))
+    return {
+        "pode_marcar_urgencia": pode and not urgente,
+        # Só a urgência marcada no SAP sai no SAP: Congelação e pedido urgente do AGHU continuam.
+        "pode_retirar_urgencia": pode and urgente and solicitacao.get("urgencia_origem") == URGENCIA_MANUAL,
+    }
+
+
+async def alterar_urgencia(
+    solicitacao_id: int, urgente: bool, motivo: Optional[str], usuario: Dict[str, Any],
+    ip: Optional[str], provider: SolicitacaoProviderInterface,
+) -> Dict[str, Any]:
+    """Marca ou retira manualmente a urgência, com justificativa obrigatória e auditoria.
+
+    * Só os perfis da matriz (`MARCAR_URGENCIA`) e só com a solicitação ainda em andamento.
+    * Congelação é sempre urgente; a urgência que veio do pedido no AGHU também não é retirada no SAP.
+    * Grava o estado anterior e o novo em `audit_logs` (NEGOCIO_CLINICO) na mesma transação.
+    """
+    _exigir_perfil(usuario, set(MARCAR_URGENCIA), "alterar a urgência da solicitação")
+    texto = _motivo_obrigatorio(motivo)
+    solicitacao = await _solicitacao_ou_404(provider, solicitacao_id)
+    if solicitacao["status"] in STATUS_SEM_URGENCIA:
+        raise HTTPException(status_code=409, detail="Solicitação encerrada ou com laudo liberado: a urgência não pode mais ser alterada.")
+    atual = bool(solicitacao.get("urgente"))
+    origem = solicitacao.get("urgencia_origem")
+    if urgente == atual:
+        raise HTTPException(status_code=409, detail="A solicitação já está marcada como urgente." if atual
+                            else "A solicitação não está marcada como urgente.")
+    if not urgente:
+        if solicitacao["tipo_exame"] in TIPOS_SEMPRE_URGENTES:
+            raise HTTPException(status_code=409, detail="Congelação é sempre urgente: a urgência não pode ser retirada.")
+        if origem != URGENCIA_MANUAL:
+            raise HTTPException(status_code=409, detail="A urgência veio do pedido no AGHU e não pode ser retirada no SAP.")
+
+    agora = _agora()
+    nova_origem = URGENCIA_MANUAL if urgente else None
+    anteriores = {
+        "urgente": atual, "urgencia_origem": origem,
+        "urgencia_motivo": solicitacao.get("urgencia_motivo"), "urgencia_por": solicitacao.get("urgencia_por"),
+    }
+    try:
+        gravou = await provider.alterar_urgencia(solicitacao_id, {
+            "urgente": urgente, "urgente_anterior": atual, "origem": nova_origem,
+            "motivo": texto, "usuario": _login(usuario), "agora": agora,
+        })
+        if not gravou:
+            raise HTTPException(status_code=409, detail="A urgência foi alterada por outra pessoa. Atualize a tela e confira.")
+        await _gravar(
+            provider, usuario=usuario, ip=ip, acao="MARCAR_URGENCIA" if urgente else "RETIRAR_URGENCIA",
+            solicitacao_id=solicitacao_id, anteriores=anteriores,
+            novos={"urgente": urgente, "urgencia_origem": nova_origem, "motivo": texto,
+                   "etapa_atual": solicitacao["etapa_atual"]},
+        )
+        await provider.commit()
+    except Exception as erro:
+        await provider.rollback()
+        # Padrão de log de erro: ação + tipo da exceção, sem dados da solicitação (RNF007).
+        logger.error("Falha em %s: %s", "ALTERAR_URGENCIA", erro.__class__.__name__)
+        raise
+    return await obter_solicitacao(solicitacao_id, usuario, provider)
+
+
+async def alerta_urgencia(etapa: str, provider: SolicitacaoProviderInterface) -> Dict[str, Any]:
+    """Alerta da fila: quantas urgentes aguardam na etapa e a data da solicitação mais antiga entre elas."""
+    resumo = await provider.resumo_urgentes(etapa)
+    return {"urgentes": resumo["urgentes"], "mais_antiga_solicitada_em": resumo["mais_antiga"] if resumo["urgentes"] else None}

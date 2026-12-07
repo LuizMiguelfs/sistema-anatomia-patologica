@@ -34,6 +34,8 @@ export const ACOES_FIXAS: ReadonlyArray<{ categoria: string; valor: string; rotu
   { categoria: 'NEGOCIO_CLINICO', valor: 'ENCAMINHAR_SOLICITACAO', rotulo: 'Encaminhada a outra etapa' },
   { categoria: 'NEGOCIO_CLINICO', valor: 'RETORNAR_SOLICITACAO', rotulo: 'Retornada à etapa de origem' },
   { categoria: 'NEGOCIO_CLINICO', valor: 'SINCRONIZAR_CADASTRO_AGHU', rotulo: 'Cadastro atualizado a partir do AGHU' },
+  { categoria: 'NEGOCIO_CLINICO', valor: 'MARCAR_URGENCIA', rotulo: 'Marcada como urgente' },
+  { categoria: 'NEGOCIO_CLINICO', valor: 'RETIRAR_URGENCIA', rotulo: 'Urgência retirada' },
   // Códigos anteriores à T4.1, ainda presentes na trilha (que é imutável); mesmo rótulo dos novos
   { categoria: 'NEGOCIO_CLINICO', valor: 'ABRIR_CASO', rotulo: 'Entrada da solicitação no SAP', legado: true },
   { categoria: 'NEGOCIO_CLINICO', valor: 'ENCAMINHAR_CASO', rotulo: 'Encaminhada a outra etapa', legado: true },

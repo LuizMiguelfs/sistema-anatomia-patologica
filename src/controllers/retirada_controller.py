@@ -17,7 +17,7 @@ from ..providers.interfaces.solicitacao_provider_interface import (
 )
 from .solicitacao_controller import (
     PERFIL_RECEPCAO, STATUS_ARQUIVADO, TIPOS_EXAME, _agora, _solicitacao_ou_404, _exigir_perfil,
-    _exigir_sem_pendencias, _gravar, _login, _status_derivado,
+    _exigir_sem_pendencias, _gravar, _login, _status_derivado, alerta_urgencia,
 )
 
 logger = logging.getLogger("solicitacoes")
@@ -48,7 +48,8 @@ def normalizar_filtros_busca(filtros: Dict[str, Any]) -> Dict[str, Any]:
 async def listar_solicitacoes(
     situacao: str, filtros: Dict[str, Any], pagina: int, limite: int, provider: SolicitacaoProviderInterface,
 ) -> Dict[str, Any]:
-    """Lista "Não retirados" (urgentes no topo, mais antigo primeiro) ou "Retirados" (mais recente primeiro)."""
+    """Lista "Não retirados" (urgentes no topo; dentro de cada prioridade, a data da solicitação mais antiga
+    primeiro) ou "Retirados" (mais recente primeiro). Em "Não retirados", inclui o alerta de urgência."""
     situacao = (situacao or "").strip().upper()
     if situacao not in SITUACOES:
         raise HTTPException(status_code=422, detail="Situação inválida: use NAO_RETIRADO, RETIRADO ou ARQUIVADO.")
@@ -62,7 +63,10 @@ async def listar_solicitacoes(
     }
     itens = await provider.listar_solicitacoes(limpos, limite, (pagina - 1) * limite)
     total = await provider.contar_solicitacoes(limpos)
-    return {"items": [_item(i) for i in itens], "total": total, "pagina": pagina, "limite": limite}
+    resposta = {"items": [_item(i) for i in itens], "total": total, "pagina": pagina, "limite": limite}
+    if situacao == "NAO_RETIRADO":
+        resposta["alerta_urgencia"] = await alerta_urgencia("RECEPCAO", provider)
+    return resposta
 
 
 def _item(linha: Dict[str, Any]) -> Dict[str, Any]:

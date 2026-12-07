@@ -9,6 +9,7 @@ export interface PermissoesSAP {
     desfazer_retirada_credencial: string[];
     liberar_laudo: string[];
     arquivar: string[];
+    marcar_urgencia: string[];
     configuracoes: string[];
   };
   usuario: {
@@ -17,6 +18,7 @@ export interface PermissoesSAP {
     pode_confirmar_retirada: boolean;
     pode_liberar_laudo: boolean;
     pode_arquivar: boolean;
+    pode_marcar_urgencia: boolean;
     fases: Record<string, { pode_consultar: boolean; pode_editar: boolean; pode_concluir: boolean }>;
   };
   simulacao_disponivel: boolean;

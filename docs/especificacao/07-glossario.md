@@ -41,8 +41,10 @@
 - **Não retirado / Retirado:** situação da solicitação na Recepção. Não retirada: recebida no AGHU e ainda na Recepção. Retirada: o material saiu da Recepção e a solicitação seguiu para a primeira fase do seu tipo de exame. A retirada pode ser desfeita enquanto a fase seguinte não registrou nada.
 - **Fase pré-analítica:** etapas anteriores à análise microscópica. No menu do SAP: Macroscopia, Congelação, Processamento Técnico e IHQ.
 - **Fase analítica:** análise das lâminas e diagnóstico. No menu do SAP: Microscopia e Revisão de Lâmina.
-- **Fila da fase:** lista das solicitações que estão naquela fase agora, com as urgentes no topo e, depois, da mais antiga para a mais recente. As concluídas ficam mais 6 dias na lista para edição.
-- **Urgente:** solicitação que passa à frente nas filas. Toda Congelação é urgente.
+- **Fila da fase:** lista das solicitações que estão naquela fase agora, com as urgentes no topo e, dentro de cada prioridade, da data da solicitação mais antiga para a mais recente. As concluídas ficam mais 6 dias na lista para edição.
+- **Data da solicitação:** data do pedido no AGHU; quando o AGHU não informa, vale a abertura no SAP. É o critério de ordem dentro de cada prioridade nas filas.
+- **Urgente:** solicitação que passa à frente nas filas. Toda Congelação é urgente; o pedido pode vir urgente do AGHU; Recepção e Preceptoria podem marcar à mão, com justificativa auditada (e só essa marcação manual pode ser retirada).
+- **Alerta de urgência:** aviso no topo de Não retirados e de cada fila de fase com quantas urgentes aguardam e a data da solicitação mais antiga entre elas.
 - **Salvar / Concluído:** os dois botões do formulário de cada fase. Salvar guarda um **rascunho** sem exigir os campos obrigatórios; Concluído exige os obrigatórios, pede confirmação e envia a solicitação para a próxima fase.
 - **Macroscopia:** descrição a olho nu da peça e geração dos cassetes; termina com o laudo macroscópico.
 - **Laudo macroscópico:** laudo emitido ao final da Macroscopia, independente do laudo final.

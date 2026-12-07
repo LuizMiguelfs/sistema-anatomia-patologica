@@ -4,6 +4,7 @@
  * Fala com /api/solicitacoes. Só a Recepção marca (ou desfaz) a retirada; o backend confere.
  */
 import api from './api';
+import type { AlertaUrgencia } from './urgencia';
 
 export type SituacaoRetirada = 'NAO_RETIRADO' | 'RETIRADO' | 'ARQUIVADO' | 'TODAS';
 export interface CredencialResponsavel { username: string; password: string; }
@@ -19,6 +20,9 @@ export interface SolicitacaoExame {
   etapa_atual: string;
   status: string;
   urgente: boolean;
+  /** Por que é urgente: TIPO_EXAME (Congelação), AGHU ou MANUAL. */
+  urgencia_origem?: string | null;
+  urgencia_motivo?: string | null;
   /** Abertura no SAP (aceite da Recepção): marco de abertura aprovado. */
   criado_em: string;
   atualizado_em: string | null;
@@ -38,6 +42,8 @@ export interface PaginaSolicitacoes {
   total: number;
   pagina: number;
   limite: number;
+  /** Só em "Não retirados": urgentes aguardando retirada (independe dos filtros e da página). */
+  alerta_urgencia?: AlertaUrgencia | null;
 }
 
 /** Filtros das duas abas: tipo de exame, período e busca pelos três códigos do dia a dia. */
@@ -90,7 +96,7 @@ export function paramsDaBusca(
   return params;
 }
 
-/** Lista "Não retirados" (urgentes no topo, mais antigo primeiro) ou "Retirados" (mais recente primeiro). */
+/** Lista "Não retirados" (urgentes no topo; dentro de cada prioridade, a data da solicitação mais antiga primeiro) ou "Retirados" (mais recente primeiro). */
 export async function listarSolicitacoes(
   situacao: SituacaoRetirada, filtros: FiltrosSolicitacoes, pagina = 1, limite = 20,
 ): Promise<PaginaSolicitacoes> {
