@@ -266,6 +266,24 @@ def test_fila_da_fase_ordena_pela_data_da_solicitacao_e_nao_pela_entrada_na_fase
     assert vazia["alerta_urgencia"] == {"urgentes": 0, "mais_antiga_solicitada_em": None}
 
 
+def test_fila_de_revisao_ordena_pela_data_da_solicitacao_e_nao_pelo_ultimo_salvamento(api):
+    client, db, ids = api
+    # Rascunhos salvos na ordem inversa da data do pedido; o 800001 fica na Macroscopia (fase sem pré-laudo).
+    rascunhos = [("800001", "MACROSCOPIA", "{}"), ("800006", "MICROSCOPIA", '{"pre_laudo": "Texto fictício"}'),
+                 ("800002", "MICROSCOPIA", "{}"), ("800004", "REVISAO", "{}")]
+    with sqlite3.connect(db) as con:
+        for minuto, (numero, etapa, dados) in enumerate(rascunhos):
+            con.execute("UPDATE solicitacoes_exame SET etapa_atual = ? WHERE id = ?", (etapa, ids[numero]))
+            con.execute("INSERT INTO solicitacao_fases (solicitacao_id, etapa, dados, situacao, salvo_por, salvo_em) "
+                        "VALUES (?, ?, ?, 'RASCUNHO', 'caio.res', ?)", (ids[numero], etapa, dados, f"2026-03-20T10:0{minuto}:00"))
+
+    itens = client.get("/api/laudos/revisoes", headers=PAT).json()
+    # Urgente (AGHU, 15/03) no topo; depois 10/03 e 11/03, mesmo o 11/03 tendo sido salvo antes.
+    assert _numeros(itens) == ["800004", "800002", "800006"]
+    assert [i["situacao_revisao"] for i in itens] == ["RASCUNHO", "RASCUNHO", "EM_REVISAO"]
+    assert itens[1]["pedido_aghu_em"] == "2026-03-10"
+
+
 def test_formulario_da_fase_traz_urgencia_e_acoes_do_perfil(api):
     client, _, ids = api
     assert client.post(f"/api/solicitacoes/{ids['800001']}/retirar", json=CREDENCIAL, headers=REC).status_code == 200
