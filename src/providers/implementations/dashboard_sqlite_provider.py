@@ -63,7 +63,7 @@ class DashboardSqliteProvider(DashboardProviderInterface):
         ativos = [r for r in rows if r["status"] not in {"ARQUIVADO", "DEVOLVIDA", "CANCELADA"}]
         com_prazo = [r for r in ativos if r["tipo_exame"] in self.prazos]
         atrasados: int | None = None
-        if len(com_prazo) == len(ativos):
+        if self.prazos and len(com_prazo) == len(ativos):
             atrasados = 0
             for solicitacao in ativos:
                 try:
@@ -82,6 +82,9 @@ class DashboardSqliteProvider(DashboardProviderInterface):
         ocorrencias = (await self.session.execute(
             text(get_sql_query("solicitacao/dashboard_ocorrencias.sql"))
         )).mappings().one()
+        rejeicoes = (await self.session.execute(
+            text(get_sql_query("solicitacao/dashboard_rejeicoes.sql"))
+        )).mappings().all()
         filas = await self._retrato_filas()
         return DashboardResumoResponse(
             origem_dados=OrigemDados.BANCO_DADOS,
@@ -90,7 +93,10 @@ class DashboardSqliteProvider(DashboardProviderInterface):
                 total_solicitacoes=len(rows), solicitacoes_pendentes=len(ativos),
                 solicitacoes_atrasadas=atrasados, aguardando_complementacao=aguardando_complementacao,
             ),
-            gerencial=IndicadoresGerenciais(**ocorrencias),
+            gerencial=IndicadoresGerenciais(
+                **ocorrencias, rejeicoes_por_motivo=rejeicoes,
+                total_rejeicoes=sum(item["quantidade"] for item in rejeicoes),
+            ),
             criterios=CRITERIOS,
             prazos_horas_por_tipo=self.prazos,
             prazo_cobertura_solicitacoes=len(com_prazo),
