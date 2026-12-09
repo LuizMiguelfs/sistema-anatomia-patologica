@@ -48,6 +48,8 @@ export interface PaginaSolicitacoes {
 
 /** Filtros das duas abas: tipo de exame, período e busca pelos três códigos do dia a dia. */
 export interface FiltrosSolicitacoes {
+  etapa?: string;
+  status?: string;
   tipo_exame?: string;
   de?: string;
   ate?: string;
@@ -156,6 +158,7 @@ export interface PreviaAghu {
 
 /** Amostra da solicitação aberta no SAP, com rótulo interno (`HP-0001/26-A2`). */
 export interface SolicitacaoAberta {
+  acoes?: { pode_retornar: boolean; destinos_encaminhamento: string[] };
   cassetes?: { identificacao: string; descricao: string }[];
   id: number;
   identificador_interno: string;
@@ -261,4 +264,17 @@ export function formatarDataHora(iso: string | null | undefined): string {
   return new Date(iso).toLocaleString('pt-BR', {
     timeZone: 'America/Recife', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
   });
+}
+
+
+/** Carrega o exame e as ações autorizadas para a etapa atual. */
+export async function consultarExame(id: number): Promise<SolicitacaoAberta> {
+  return (await api.get<SolicitacaoAberta>(`/api/solicitacoes/${id}`)).data;
+}
+
+/** Executa um encaminhamento ou o retorno à etapa de origem. */
+export async function movimentarExame(id: number, destino: string, motivo: string): Promise<SolicitacaoAberta> {
+  const acao = destino ? 'encaminhar' : 'retornar';
+  const dados = destino ? { destino, motivo } : { motivo };
+  return (await api.post<SolicitacaoAberta>(`/api/solicitacoes/${id}/${acao}`, dados)).data;
 }

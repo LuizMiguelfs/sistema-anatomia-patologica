@@ -235,6 +235,7 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
         """Parâmetros de `solicitacao/listar_solicitacoes.sql` e `solicitacao/contar_solicitacoes.sql`."""
         return {
             **self._filtros_busca(filtros),
+            "etapa": filtros.get("etapa"), "status": filtros.get("status"),
             "situacao": filtros["situacao"], "de": filtros.get("de"), "ate": filtros.get("ate"),
         }
 

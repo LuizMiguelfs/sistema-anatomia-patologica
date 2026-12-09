@@ -52,12 +52,14 @@ async def listar_solicitacoes(
     primeiro) ou "Retirados" (mais recente primeiro). Em "Não retirados", inclui o alerta de urgência."""
     situacao = (situacao or "").strip().upper()
     if situacao not in SITUACOES:
-        raise HTTPException(status_code=422, detail="Situação inválida: use NAO_RETIRADO, RETIRADO ou ARQUIVADO.")
+        raise HTTPException(status_code=422, detail="Situação inválida: use NAO_RETIRADO, RETIRADO, ARQUIVADO ou TODAS.")
     pagina = max(pagina, 1)
     limite = min(max(limite, 1), 100)
     limpos = {
         **normalizar_filtros_busca(filtros),
         "situacao": situacao,
+        "etapa": (filtros.get("etapa") or "").strip().upper() or None,
+        "status": (filtros.get("status") or "").strip().upper() or None,
         "de": _data_ou_none(filtros.get("de"), "de"),
         "ate": _data_ou_none(filtros.get("ate"), "ate"),
     }

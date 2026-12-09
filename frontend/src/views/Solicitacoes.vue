@@ -1,5 +1,5 @@
 <!--
-  Solicitações de Exames (MVP): abas "Não retirados", "Retirados" e "Arquivados" (em breve).
+  Solicitações de Exames (MVP): abas "Não retirados", "Localizar exame", "Retirados" e "Arquivados".
 
   - Não retirados: urgentes no topo; dentro de cada prioridade, da data da solicitação mais antiga para a
     mais recente (pedido no AGHU ou, sem ele, a abertura no SAP). Alerta com as urgentes que aguardam.
@@ -40,7 +40,8 @@
         <input
           v-model="filtros.busca"
           class="rounded border p-2 text-sm md:col-span-4"
-          placeholder="Prontuário, código AGHU ou código interno"
+          aria-label="Buscar solicitação ou amostra"
+          :placeholder="situacao === 'TODAS' ? 'Prontuário ou código do exame ou da amostra' : 'Prontuário, código AGHU ou código interno'"
           @keyup.enter="pesquisar(1)"
         />
         <select v-model="filtros.tipo_exame" class="rounded border p-2 text-sm md:col-span-3" aria-label="Tipo de exame">
@@ -56,6 +57,16 @@
         <div class="flex gap-2 md:col-span-1">
           <Button variant="primary" :loading="carregando" @click="pesquisar(1)">Buscar</Button>
         </div>
+        <template v-if="situacao === 'TODAS'">
+          <select v-model="filtros.etapa" class="rounded border p-2 text-sm md:col-span-3" aria-label="Etapa">
+            <option value="">Todas as etapas</option>
+            <option v-for="(rotulo, codigo) in ETAPAS" :key="codigo" :value="codigo">{{ rotulo }}</option>
+          </select>
+          <select v-model="filtros.status" class="rounded border p-2 text-sm md:col-span-3" aria-label="Status">
+            <option value="">Todos os status</option>
+            <option v-for="(rotulo, codigo) in STATUS" :key="codigo" :value="codigo">{{ rotulo }}</option>
+          </select>
+        </template>
         <div class="md:col-span-12">
           <button class="text-sm text-paper-primary hover:underline" @click="limpar">Limpar filtros</button>
         </div>
@@ -128,11 +139,14 @@
                 </template>
               </td>
               <td v-if="situacao === 'TODAS'" class="px-3 py-3">Retirado por {{ s.retirado_por || '—' }}<br>Responsável atual: {{ s.responsavel || 'Sem atribuição registrada' }}</td>
-              <td v-if="situacao === 'RETIRADO' || situacao === 'TODAS'" class="px-3 py-3">{{ rotuloEtapa(s.etapa_atual) }}</td>
+              <td v-if="situacao === 'RETIRADO' || situacao === 'TODAS'" class="px-3 py-3">
+                {{ rotuloEtapa(s.etapa_atual) }}
+                <span v-if="situacao === 'TODAS'" class="block text-xs text-gray-500">{{ STATUS[s.status] ?? s.status }}</span>
+              </td>
               <td v-if="estacaoAutenticada" class="px-3 py-3 text-right">
                 <Button v-if="situacao === 'NAO_RETIRADO'" variant="primary" @click="pedirConfirmacao(s, 'retirar')">Confirmar retirada</Button>
-                <Button v-else-if="situacao === 'RETIRADO'" variant="default" @click="pedirConfirmacao(s, 'desfazer')">Desfazer</Button>
-                <Button v-else-if="situacao === 'TODAS'" variant="default" @click="abrirHistorico(s)">Material e histórico</Button>
+                <Button v-if="situacao === 'RETIRADO' && s.etapa_atual !== 'RECEPCAO'" variant="default" @click="pedirConfirmacao(s, 'desfazer')">Desfazer retirada</Button>
+                <Button v-if="situacao !== 'ARQUIVADO'" variant="default" @click="abrirHistorico(s)">Material e histórico</Button>
                 <Button v-else variant="default" @click="abrirArquivo(s.id)">Histórico e laudos</Button>
               </td>
             </tr>
@@ -157,7 +171,26 @@
       <ul v-if="cassetes.length" class="mb-4 text-sm" aria-label="Cassetes da macroscopia">
         <li v-for="(c, i) in cassetes" :key="i">Cassete {{ c.identificacao || 'sem identificação' }} · {{ c.descricao }}</li>
       </ul>
-      <OcorrenciasExame v-if="historicoId && exameHistorico" :key="historicoId" :numero="exameHistorico.solicitacao_aghu" @alterado="revisaoHistorico++; pesquisar(pagina)" />
+      <OcorrenciasExame v-if="historicoId && exameHistorico" :key="`${historicoId}-${revisaoHistorico}`" :numero="exameHistorico.solicitacao_aghu" @alterado="atualizarOcorrencia" />
+      <form v-if="acoesDoExame && (acoesDoExame.pode_retornar || acoesDoExame.destinos_encaminhamento.length)"
+        class="my-4 space-y-2 rounded border p-3 text-sm" @submit.prevent="confirmarMovimento">
+        <label class="block">Movimentação
+          <select v-model="destinoMovimento" required class="ml-2 rounded border p-2">
+            <option value="" disabled>Selecione a ação</option>
+            <option v-if="acoesDoExame.pode_retornar" value="RETORNO">Retornar à etapa de origem</option>
+            <option v-for="destino in acoesDoExame.destinos_encaminhamento" :key="destino" :value="destino">
+              Encaminhar para {{ rotuloEtapa(destino) }}
+            </option>
+          </select>
+        </label>
+        <label class="block">Motivo
+          <textarea v-model.trim="motivoMovimento" required maxlength="500" class="block w-full rounded border p-2"></textarea>
+        </label>
+        <Button type="submit" variant="primary" :loading="movimentando" :disabled="!destinoMovimento || !motivoMovimento">
+          Registrar movimentação
+        </Button>
+      </form>
+      <p v-if="avisoMovimento" role="status" class="my-2 text-sm">{{ avisoMovimento }}</p>
       <LinhaDoTempo v-if="historicoId" :solicitacao-id="historicoId" :versao="revisaoHistorico" />
     </Modal>
     <!-- Abrir solicitação do AGHU (Recepção) -->
@@ -347,7 +380,6 @@ import Modal from '../components/Modal.vue';
 import LinhaDoTempo from '../components/LinhaDoTempo.vue';
 import { consultarLaudos, type HistoricoLaudo } from '../services/laudos';
 import { useAuthStore } from '../stores/auth';
-import api from '../services/api';
 import AlertaUrgencia from '../components/AlertaUrgencia.vue';
 import UrgenciaSolicitacao from '../components/UrgenciaSolicitacao.vue';
 import { consultarPermissoes } from '../services/permissoes';
@@ -356,7 +388,7 @@ import { origemDaUrgencia } from '../services/urgencia';
 import type { PreviaAghu, SituacaoRetirada, SolicitacaoAberta, SolicitacaoExame } from '../services/solicitacoes';
 import {
   ITENS_CONFERENCIA, TIPOS_EXAME, abrirSolicitacao, consultarSolicitacaoAghu, datasDaEntrada, desfazerRetirada,
-  formatarDataAghu, formatarDataHora, listarSolicitacoes, marcarRetirado, mensagemErro, padraoCodigoInterno,
+  ETAPAS, consultarExame, movimentarExame, formatarDataAghu, formatarDataHora, listarSolicitacoes, marcarRetirado, mensagemErro, padraoCodigoInterno,
   podeAbrir, podeAceitar, rotuloEtapa, textoPendencia,
 } from '../services/solicitacoes';
 
@@ -366,6 +398,10 @@ const ABAS = [
   { rota: '/solicitacoes/retirados', rotulo: 'Retirados', situacao: 'RETIRADO' },
   { rota: '/solicitacoes/arquivados', rotulo: 'Arquivados', situacao: 'ARQUIVADO' },
 ] as const;
+const STATUS: Readonly<Record<string, string>> = {
+  EM_ANDAMENTO: 'Em andamento', AGUARDANDO_LIBERACAO: 'Aguardando liberação',
+  LAUDO_LIBERADO: 'Laudo liberado', ARQUIVADO: 'Arquivado', DEVOLVIDA: 'Devolvida', CANCELADA: 'Cancelada',
+};
 const LIMITE = 20;
 
 const route = useRoute();
@@ -380,7 +416,7 @@ const descricaoAba = computed(() => situacao.value === 'TODAS' ? 'Localize o exa
     ? 'Solicitações arquivadas, da mais recente para a mais antiga. O registro oficial do laudo permanece no AGHU.'
     : 'Solicitações recebidas cujo material ainda está na recepção. Urgências no topo; dentro de cada prioridade, da data da solicitação (pedido no AGHU) mais antiga para a mais recente.');
 
-const filtros = reactive({ busca: '', tipo_exame: '', de: '', ate: '' });
+const filtros = reactive({ busca: '', tipo_exame: '', de: '', ate: '', etapa: '', status: '' });
 const itens = ref<SolicitacaoExame[]>([]);
 const total = ref(0);
 const pagina = ref(1);
@@ -415,16 +451,64 @@ const cassetes = ref<NonNullable<SolicitacaoAberta['cassetes']>>([]);
 const erroMaterial = ref('');
 const exameHistorico = ref<SolicitacaoExame | null>(null);
 const revisaoHistorico = ref(0);
+const acoesDoExame = ref<SolicitacaoAberta['acoes']>();
+const destinoMovimento = ref('');
+const motivoMovimento = ref('');
+const movimentando = ref(false);
+const avisoMovimento = ref('');
+
+async function atualizarOcorrencia(): Promise<void> {
+  const id = historicoId.value;
+  if (!id) return;
+  revisaoHistorico.value++;
+  try {
+    const exame = await consultarExame(id);
+    if (historicoId.value === id) acoesDoExame.value = exame.acoes;
+  } catch (e) {
+    if (historicoId.value === id) erroMaterial.value = mensagemErro(e);
+  }
+  await pesquisar(pagina.value);
+}
+
+async function confirmarMovimento(): Promise<void> {
+  const id = historicoId.value;
+  if (!id || movimentando.value || !destinoMovimento.value || !motivoMovimento.value) return;
+  movimentando.value = true;
+  erroMaterial.value = '';
+  avisoMovimento.value = '';
+  try {
+    const destino = destinoMovimento.value === 'RETORNO' ? '' : destinoMovimento.value;
+    const exame = await movimentarExame(id, destino, motivoMovimento.value);
+    if (historicoId.value === id) {
+      acoesDoExame.value = exame.acoes;
+      destinoMovimento.value = '';
+      motivoMovimento.value = '';
+      avisoMovimento.value = 'Movimentação registrada.';
+      revisaoHistorico.value++;
+    }
+    await pesquisar(pagina.value);
+  } catch (e) {
+    if (historicoId.value === id) erroMaterial.value = mensagemErro(e);
+  } finally {
+    movimentando.value = false;
+  }
+}
+
 async function abrirHistorico(exame: SolicitacaoExame): Promise<void> {
   const id = exame.id;
   exameHistorico.value = exame;
   historicoId.value = id;
   amostras.value = [];
   cassetes.value = [];
+  acoesDoExame.value = undefined;
+  destinoMovimento.value = '';
+  motivoMovimento.value = '';
+  avisoMovimento.value = '';
   erroMaterial.value = '';
   try {
-    const { data } = await api.get<SolicitacaoAberta>(`/api/solicitacoes/${id}`);
+    const data = await consultarExame(id);
     if (historicoId.value === id) {
+      acoesDoExame.value = data.acoes;
       amostras.value = data.amostras;
       cassetes.value = data.cassetes || [];
     }
@@ -447,27 +531,35 @@ async function abrirArquivo(id: number): Promise<void> {
   finally { carregandoArquivo.value = false; }
 }
 
+let requisicaoLista = 0;
+
 /** Carrega a página pedida da aba atual com os filtros. */
 async function pesquisar(novaPagina: number): Promise<void> {
-  // A aba Arquivados usa os mesmos filtros e paginação das demais.
+  const requisicao = ++requisicaoLista;
   carregando.value = true;
   erro.value = '';
   try {
     const dados = await listarSolicitacoes(situacao.value as SituacaoRetirada, filtros, novaPagina, LIMITE);
+    if (requisicao !== requisicaoLista) return;
+    const ultimaPagina = Math.max(1, Math.ceil(dados.total / LIMITE));
+    if (novaPagina > ultimaPagina) {
+      await pesquisar(ultimaPagina);
+      return;
+    }
     itens.value = dados.items;
     total.value = dados.total;
     pagina.value = dados.pagina;
     alerta.value = dados.alerta_urgencia ?? null;
   } catch (e) {
-    erro.value = mensagemErro(e, 'Não foi possível carregar as solicitações.');
+    if (requisicao === requisicaoLista) erro.value = mensagemErro(e, 'Não foi possível carregar as solicitações.');
   } finally {
-    carregando.value = false;
+    if (requisicao === requisicaoLista) carregando.value = false;
   }
 }
 
 /** Limpa os filtros e recarrega. */
 function limpar(): void {
-  Object.assign(filtros, { busca: '', tipo_exame: '', de: '', ate: '' });
+  Object.assign(filtros, { busca: '', tipo_exame: '', de: '', ate: '', etapa: '', status: '' });
   pesquisar(1);
 }
 
@@ -510,6 +602,7 @@ const bloqueioTriagem = ref(true);
 const previa = ref<PreviaAghu | null>(null);
 const erroAghu = ref('');
 const consultando = ref(false);
+let requisicaoAghu = 0;
 const abrindo = ref(false);
 /** Itens da conferência marcados pela Recepção (zerados a cada nova consulta). */
 const conferidos = reactive<Record<string, boolean>>({});
@@ -536,27 +629,33 @@ function abrirModalAghu(): void {
 
 /** Fecha o modal. */
 function fecharModalAghu(): void {
+  if (abrindo.value) return;
+  requisicaoAghu++;
+  consultando.value = false;
   modalAghu.value = false;
 }
 
 /** Consulta a solicitação no AGHU (somente leitura) e mostra a prévia. */
 async function consultarAghu(): Promise<void> {
+  const requisicao = ++requisicaoAghu;
   const numero = numeroAghu.value.trim();
   previa.value = null;
   bloqueioTriagem.value = true;
   limparConferencia();
   erroAghu.value = '';
   if (!/^\d+$/.test(numero)) {
+    consultando.value = false;
     erroAghu.value = 'Informe o número da solicitação (só dígitos).';
     return;
   }
   consultando.value = true;
   try {
-    previa.value = await consultarSolicitacaoAghu(numero);
+    const resultado = await consultarSolicitacaoAghu(numero);
+    if (requisicao === requisicaoAghu) previa.value = resultado;
   } catch (e) {
-    erroAghu.value = mensagemErro(e, 'Não foi possível consultar o AGHU.');
+    if (requisicao === requisicaoAghu) erroAghu.value = mensagemErro(e, 'Não foi possível consultar o AGHU.');
   } finally {
-    consultando.value = false;
+    if (requisicao === requisicaoAghu) consultando.value = false;
   }
 }
 
@@ -579,7 +678,7 @@ async function confirmarAbertura(): Promise<void> {
 
 watch(situacao, () => {
   aviso.value = '';
-  Object.assign(filtros, { busca: '', tipo_exame: '', de: '', ate: '' });
+  Object.assign(filtros, { busca: '', tipo_exame: '', de: '', ate: '', etapa: '', status: '' });
   pesquisar(1);
 }, { immediate: true });
 </script>

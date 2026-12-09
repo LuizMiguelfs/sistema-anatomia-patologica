@@ -7,7 +7,7 @@ import type { PreviaAghu } from './solicitacoes';
 import {
   ITENS_CONFERENCIA, TIPOS_EXAME, abrirSolicitacao, consultarSolicitacaoAghu, datasDaEntrada, desfazerRetirada,
   formatarData, formatarDataAghu, formatarDataHora, listarSolicitacoes, marcarRetirado, mensagemErro, padraoCodigoInterno,
-  paramsDaBusca, podeAbrir, podeAceitar, rotuloEtapa, textoPendencia,
+  movimentarExame, paramsDaBusca, podeAbrir, podeAceitar, rotuloEtapa, textoPendencia,
 } from './solicitacoes';
 
 const mockApi = api as unknown as { get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn> };
@@ -19,6 +19,16 @@ describe('services/solicitacoes', () => {
     expect(paramsDaBusca('NAO_RETIRADO', { tipo_exame: '', busca: ' 123 ', de: '2026-11-01' }, 2, 20)).toEqual({
       situacao: 'NAO_RETIRADO', pagina: 2, limite: 20, busca: '123', de: '2026-11-01',
     });
+  });
+
+  it('envia encaminhamento e retorno às rotas correspondentes', async () => {
+    mockApi.post.mockResolvedValue({ data: { id: 7 } });
+    await movimentarExame(7, 'RECEPCAO', 'Conferir etiqueta');
+    expect(mockApi.post).toHaveBeenCalledWith('/api/solicitacoes/7/encaminhar', {
+      destino: 'RECEPCAO', motivo: 'Conferir etiqueta',
+    });
+    await movimentarExame(7, '', 'Etiqueta conferida');
+    expect(mockApi.post).toHaveBeenCalledWith('/api/solicitacoes/7/retornar', { motivo: 'Etiqueta conferida' });
   });
 
   it('lista com a situação pedida', async () => {

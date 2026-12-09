@@ -16,4 +16,10 @@ UPDATE solicitacoes_exame
        SELECT 1 FROM solicitacao_fases sf
        WHERE sf.solicitacao_id = solicitacoes_exame.id
          AND sf.etapa = solicitacoes_exame.etapa_atual
+   )
+   AND NOT EXISTS (
+       SELECT 1 FROM solicitacao_movimentacoes movimento
+       WHERE movimento.solicitacao_id = solicitacoes_exame.id
+         AND movimento.criado_em > solicitacoes_exame.retirado_em
+         AND movimento.tipo IN ('ATRIBUICAO', 'ENCAMINHAMENTO', 'RETORNO', 'ABERTA')
    );
