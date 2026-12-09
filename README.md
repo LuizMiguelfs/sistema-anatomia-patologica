@@ -8,7 +8,8 @@ requisitos e casos de uso) está em [`docs/especificacao/`](docs/especificacao/R
 
 - **Solicitações de Exames:** as solicitações recebidas no AGHU aparecem em *Não retirados*
   (urgentes no topo) e, depois que a Recepção marca a retirada, em *Retirados*. Busca por
-  prontuário, código AGHU ou código interno (`HP-0001/26`).
+  prontuário, código do exame ou da amostra, com filtros de etapa e status em *Localizar exame*.
+  Em *Material e histórico*, o perfil responsável pode encaminhar ou retornar o exame nas transições cadastradas.
 - **Fases do setor:** uma fila e um formulário por fase (Macroscopia, Congelação, Processamento
   Técnico, IHQ, Microscopia, Revisão de Lâmina). *Salvar* guarda um rascunho; *Concluído* exige
   os campos obrigatórios e envia a solicitação para a próxima fase. Todos os perfis veem tudo;

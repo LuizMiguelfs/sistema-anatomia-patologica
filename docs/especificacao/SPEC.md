@@ -7,7 +7,7 @@ Este documento é a ÚNICA fonte de verdade para a orquestração do desenvolvim
 - [ ] Implementar autenticação via LDAP/AD (em desenvolvimento usa login simulado; a integração real depende da rede do hospital).
 - [x] Consultar pacientes e solicitações no AGHU somente para leitura, sem editar a origem (RN-01).
 - [x] Garantir trilhas de auditoria imutáveis.
-- [ ] Acompanhar cada solicitação de exame da Recepção ao Arquivo (MVP entregue na v1.2.0: Solicitações de Exames, filas e formulários das fases, histórico e painel; formulários reais e Arquivados ainda pendentes).
+- [ ] Acompanhar cada solicitação de exame da Recepção ao Arquivo (MVP entregue na v1.2.0: Solicitações de Exames, filas e formulários das fases, histórico e painel; formulários clínicos definitivos dependem de validação do setor).
 
 ## 2. Contexto do Projeto (Documentação Imutável)
 As definições detalhadas estão distribuídas nos seguintes documentos:
@@ -57,7 +57,11 @@ Os critérios de negócio estão em `02-requisitos.md` e `03-casos-uso.md`. Este
 - [x] Início com o retrato das filas e indicadores que contam só o que o fluxo registra.
 - [x] "Caso" renomeado para "solicitação de exame" no código e no banco.
 - [ ] Formulários reais de cada fase (depois da reunião com o setor).
-- [ ] Aba Arquivados.
+- [x] Aba Arquivados com histórico e consulta dos laudos disponíveis no ambiente de demonstração.
+- [x] Busca por solicitação ou amostra, com filtros de etapa e status.
+- [x] Encaminhamento e retorno nas transições cadastradas, com motivo e histórico.
+- [ ] Registro de encaminhamentos à Regulação antes do cadastro no AGHU (UC004).
+- [ ] Acompanhamento de material enviado à rede externa (RF017).
 
 ### Divisão de responsabilidade
 1. Autenticação, sessão, refresh e papéis: `src/auth`, `src/routers/auth.py`, `frontend/src/stores/auth.ts`.

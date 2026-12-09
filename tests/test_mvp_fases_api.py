@@ -386,3 +386,40 @@ def test_posse_confirmada_na_fase(api):
     assert client.put(url, headers=RES, json={"login": "caio.res"}).is_success
     exame = client.get("/api/solicitacoes", params=consulta, headers=LAB).json()["items"][0]
     assert exame["responsavel"] == "caio.res" and exame["retirado_por"] == "ana.recepcao"
+
+
+def test_localizar_por_amostra_etapa_e_status(api):
+    """A busca combina material e filtros e mantém o total coerente com a lista."""
+    client, _, ids = api
+    filtros = {"situacao": "TODAS", "etapa": "recepcao", "status": "em_andamento"}
+    for codigo in ("hp-0001/26-a2", "101-2"):
+        resposta = client.get("/api/solicitacoes", params={**filtros, "busca": codigo}, headers=LAB).json()
+        assert resposta["total"] == 1
+        assert resposta["items"][0]["id"] == ids["101"]
+    for outros in ({"status": "cancelada"}, {"etapa": "macroscopia"}, {"busca": "101-99"}):
+        resposta = client.get("/api/solicitacoes", params={**filtros, "busca": "101-2", **outros}, headers=LAB).json()
+        assert resposta["total"] == 0
+        assert resposta["items"] == []
+
+
+def test_encaminhamento_e_retorno_com_pendencia(api):
+    """A Recepção resolve a ocorrência e retorna à fase de origem com a retirada preservada."""
+    client, _, ids = api
+    url = f"/api/solicitacoes/{ids['101']}"
+    ocorrencias = "/api/solicitacoes/aghu/101/ocorrencias"
+    credencial = {"username": "ana.recepcao", "password": "admin"}
+    assert client.post(f"{url}/retirar", json=credencial, headers=REC).is_success
+    aberta = client.post(ocorrencias, json={"situacao": "ABERTA", "motivo": "Conferir a etiqueta"}, headers=RES)
+    assert aberta.is_success, aberta.text
+    assert client.post(f"{url}/desfazer-retirada", json=credencial, headers=REC).status_code == 409
+    encaminhar = client.post(f"{url}/encaminhar", json={"destino": "RECEPCAO", "motivo": "Conferência"}, headers=RES)
+    assert encaminhar.is_success, encaminhar.text
+    assert client.get(url, headers=REC).json()["acoes"]["pode_retornar"] is False
+    assert client.post(f"{url}/retornar", json={"motivo": "Conferido"}, headers=REC).status_code == 409
+    tratar = {"situacao": "RESOLVIDA", "motivo": "Conferido", "ocorrencia_id": aberta.json()["itens"][0]["id"]}
+    assert client.post(ocorrencias, json=tratar, headers=REC).is_success
+    assert client.get(url, headers=REC).json()["acoes"]["pode_retornar"] is True
+    retorno = client.post(f"{url}/retornar", json={"motivo": "Conferido"}, headers=REC)
+    assert retorno.is_success, retorno.text
+    assert retorno.json()["etapa_atual"] == "MACROSCOPIA"
+    assert retorno.json()["retirado_por"] == "ana.recepcao"

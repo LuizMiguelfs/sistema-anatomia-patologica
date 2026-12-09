@@ -104,8 +104,10 @@ def _ip(request: Request) -> Optional[str]:
 
 @router.get("", response_model=PaginaSolicitacoes)
 async def listar(
-    situacao: str = Query("NAO_RETIRADO", description="NAO_RETIRADO, RETIRADO ou ARQUIVADO"),
+    situacao: str = Query("NAO_RETIRADO", description="NAO_RETIRADO, RETIRADO, ARQUIVADO ou TODAS"),
     tipo_exame: Optional[str] = None,
+    etapa: Optional[str] = Query(None, max_length=30),
+    status: Optional[str] = Query(None, max_length=30),
     de: Optional[str] = Query(None, description="Data inicial AAAA-MM-DD (recebimento ou retirada)"),
     ate: Optional[str] = Query(None, description="Data final AAAA-MM-DD"),
     busca: Optional[str] = Query(None, max_length=40, description="Prontuário, código AGHU ou código interno"),
@@ -114,7 +116,7 @@ async def listar(
     provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider),
 ) -> Dict[str, Any]:
     """Lista "Não retirados" ou "Retirados" com filtros."""
-    filtros = {"tipo_exame": tipo_exame, "de": de, "ate": ate, "busca": busca}
+    filtros = {"tipo_exame": tipo_exame, "etapa": etapa, "status": status, "de": de, "ate": ate, "busca": busca}
     return await retirada_controller.listar_solicitacoes(situacao, filtros, pagina, limite, provider)
 
 

@@ -404,7 +404,12 @@ async def obter_solicitacao(solicitacao_id: int, usuario: Dict[str, Any], provid
     responsavel = perfil in PERFIS_POR_ETAPA.get(etapa, set())
     em_desvio = await _esta_em_desvio(provider, solicitacao)
     arquivado = solicitacao["status"] in STATUS_ENCERRADOS
-    destinos = [] if arquivado else await provider.destinos(solicitacao["tipo_exame"], etapa, "ENCAMINHAMENTO")
+    pendente = await provider.contar_pendencias_abertas(solicitacao_id) > 0
+    destinos = [] if arquivado or not responsavel else await provider.destinos(
+        solicitacao["tipo_exame"], etapa, "ENCAMINHAMENTO"
+    )
+    if pendente:
+        destinos = [destino for destino in destinos if destino == "RECEPCAO"]
     # Concluir a etapa atual: na Recepção é marcar retirado; nas fases, o "Concluído" do formulário
     # (/api/fases). Não há outro caminho para avançar (RN-03, T4.2).
     if etapa == "RECEPCAO":
@@ -420,9 +425,9 @@ async def obter_solicitacao(solicitacao_id: int, usuario: Dict[str, Any], provid
         **solicitacao,
         "amostras": identificar_amostras(solicitacao, amostras),
         "acoes": {
-            "pode_concluir": pode_concluir,
-            "pode_retornar": bool(responsavel and em_desvio),
-            "destinos_encaminhamento": destinos if responsavel else [],
+            "pode_concluir": pode_concluir and not pendente,
+            "pode_retornar": bool(responsavel and em_desvio and not arquivado and not pendente),
+            "destinos_encaminhamento": destinos,
             **urgencia,
         },
     }
