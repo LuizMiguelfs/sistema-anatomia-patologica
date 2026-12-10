@@ -4,7 +4,10 @@ vi.mock('./api', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn() }
 
 import api from './api';
 import type { CampoFormulario } from './fases';
-import { camposFaltando, concluirFormulario, dadosParaEnvio, listarFila, rotuloAmostra, salvarFormulario } from './fases';
+import type { EtapaLinhaDoTempo } from './fases';
+import {
+  camposFaltando, concluirFormulario, dadosParaEnvio, etapaInicial, listarFila, obterLinhaDoTempo, rotuloAmostra, salvarFormulario,
+} from './fases';
 
 const mockApi = api as unknown as {
   get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>;
@@ -59,5 +62,23 @@ describe('rotuloAmostra', () => {
   it('sem rótulo nem descrição, usa o número da amostra no AGHU', () => {
     expect(rotuloAmostra({ id: 3, amostra_aghu: 4, descricao: null })).toBe('Amostra 4');
     expect(rotuloAmostra({ id: 3, amostra_aghu: 4, descricao: '  ' , identificador: 'CG-0002/26-A4' })).toBe('CG-0002/26-A4');
+  });
+
+  it('linha do tempo vem da rota do exame', async () => {
+    mockApi.get.mockResolvedValue({ data: { solicitacao: {}, etapas: [] } });
+    await obterLinhaDoTempo(9);
+    expect(mockApi.get).toHaveBeenCalledWith('/api/solicitacoes/9/linha-do-tempo');
+  });
+
+  it('a tela abre na fase da fila de origem; sem ela, na atual', () => {
+    const e = (etapa: string, estado: EtapaLinhaDoTempo['estado']): EtapaLinhaDoTempo =>
+      ({ etapa, rotulo: etapa, estado, paralela: false, concluido_por: null, concluido_em: null });
+    const etapas = [e('MACROSCOPIA', 'CONCLUIDA'), e('MICROSCOPIA', 'ATUAL'), e('IHQ', 'EM_ANDAMENTO')];
+    expect(etapaInicial(etapas, 'IHQ')).toBe('IHQ');
+    expect(etapaInicial(etapas, 'CONGELACAO')).toBe('MICROSCOPIA');
+    expect(etapaInicial(etapas)).toBe('MICROSCOPIA');
+    expect(etapaInicial([e('MACROSCOPIA', 'CONCLUIDA'), e('MICROSCOPIA', 'CONCLUIDA')])).toBe('MICROSCOPIA');
+    expect(etapaInicial([e('MACROSCOPIA', 'FUTURA')])).toBe('MACROSCOPIA');
+    expect(etapaInicial([])).toBeNull();
   });
 });

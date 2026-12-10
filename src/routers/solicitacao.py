@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, Field, ConfigDict
 
 from ..auth.auth import auth_handler
-from ..controllers import ocorrencia_controller, solicitacao_controller
+from ..controllers import fase_controller, ocorrencia_controller, solicitacao_controller
 from ..dependencies import get_aghu_solicitacao_provider, get_solicitacao_provider
 from ..providers.interfaces.aghu_solicitacao_provider_interface import AghuSolicitacaoProviderInterface
 from ..providers.interfaces.solicitacao_provider_interface import SolicitacaoProviderInterface
@@ -43,10 +43,10 @@ class RetornarIn(BaseModel):
 
 
 class UrgenciaIn(BaseModel):
-    """Corpo de PUT /api/solicitacoes/{id}/urgencia: marcar (true) ou retirar (false), com justificativa."""
+    """Corpo de PUT /api/solicitacoes/{id}/urgencia: marcar (true) ou retirar (false); a observação é opcional."""
     model_config = ConfigDict(extra="forbid")
     urgente: bool
-    motivo: str = Field(..., min_length=1, max_length=500)
+    motivo: Optional[str] = Field(default=None, max_length=500)
 
 
 # --- Saída --------------------------------------------------------------------
@@ -62,7 +62,7 @@ class SolicitacaoResumo(BaseModel):
     criado_em: str  # abertura no SAP: marco de abertura aprovado
     atualizado_em: str
     urgente: Optional[bool] = None
-    urgencia_origem: Optional[str] = None  # TIPO_EXAME (Congelação), AGHU ou MANUAL
+    urgencia_origem: Optional[str] = None  # TIPO_EXAME (Congelação) ou MANUAL (marcada no SAP)
     urgencia_motivo: Optional[str] = None  # justificativa da última marcação/retirada manual
     urgencia_por: Optional[str] = None
     urgencia_em: Optional[str] = None
@@ -109,6 +109,12 @@ class SolicitacaoDetalhe(SolicitacaoResumo):
     amostras: List[AmostraSolicitacao]
     cassetes: List[Dict[str, Any]] = Field(default_factory=list)
     acoes: AcoesSolicitacao
+    ihq_em_andamento: bool = False  # IHQ pedida em paralelo e ainda não concluída
+    encaminhamento: Optional[Dict[str, Any]] = None  # encaminhada por outra fase: origem, motivo, quem e quando
+    devolvida: bool = False  # devolvida para correção, aguardando o material reapresentado
+    origem_aghu: Optional[str] = None  # Ambulatório, Internação, Paciente Externo ou Cirurgia
+    unidade_solicitante: Optional[str] = None
+    especialidade_solicitante: Optional[str] = None
 
 
 class AmostraAghu(BaseModel):
@@ -261,6 +267,32 @@ async def historico(
     return await solicitacao_controller.historico_solicitacao(solicitacao_id, provider)
 
 
+class EtapaLinhaDoTempo(BaseModel):
+    """Uma fase na linha do tempo do exame."""
+    etapa: str
+    rotulo: str
+    estado: str  # CONCLUIDA, ATUAL, EM_ANDAMENTO (IHQ paralela), INICIADA ou FUTURA
+    paralela: bool = False
+    concluido_por: Optional[str] = None
+    concluido_em: Optional[str] = None
+
+
+class LinhaDoTempoExame(BaseModel):
+    """Tela do exame: dados do paciente e da solicitação e as fases que ele percorre."""
+    solicitacao: Dict[str, Any]
+    etapas: List[EtapaLinhaDoTempo]
+
+
+@router.get("/{solicitacao_id}/linha-do-tempo", response_model=LinhaDoTempoExame)
+async def linha_do_tempo(
+    solicitacao_id: int,
+    usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
+    provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider),
+) -> Dict[str, Any]:
+    """Fases do exame conforme o tipo, com o estado de cada uma (todos os perfis consultam)."""
+    return await fase_controller.linha_do_tempo(solicitacao_id, usuario, provider)
+
+
 @router.post("/{solicitacao_id}/encaminhar", response_model=SolicitacaoDetalhe)
 async def encaminhar(
     solicitacao_id: int,
@@ -293,32 +325,131 @@ async def alterar_urgencia(
     usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
     provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider),
 ) -> Dict[str, Any]:
-    """Marca ou retira manualmente a urgência (justificativa obrigatória, auditada). Congelação é sempre urgente."""
+    """Marca ou retira manualmente a urgência (com confirmação na tela e auditada). Congelação é sempre urgente."""
     return await solicitacao_controller.alterar_urgencia(
         solicitacao_id, dados.urgente, dados.motivo, usuario, _ip(request), provider
     )
 
 
-class DecisaoOcorrencia(BaseModel):
-    """Decisão atual e justificativa, com referência à ocorrência quando já existe."""
-    situacao: str = Field(min_length=1, max_length=20)
+class MotivoDevolucao(BaseModel):
+    """Motivo padronizado da devolução (papel de não conformidade)."""
+    codigo: str
+    rotulo: str
+    orientacao: Optional[str] = None
+
+
+class MotivoRegistrado(BaseModel):
+    """Motivo gravado numa ocorrência."""
+    codigo: str
+    rotulo: str
+
+
+class Ocorrencia(BaseModel):
+    """Ocorrência da solicitação: DEVOLUCAO, NAO_CONFORMIDADE, OCORRENCIA, CANCELAMENTO ou URGENCIA."""
+    id: Union[int, str]
+    tipo: str
+    situacao: str
+    motivos: List[MotivoRegistrado] = Field(default_factory=list)
+    motivo: Optional[str] = None
+    observacao: Optional[str] = None
+    resolucao: Optional[str] = None
+    criado_por: str
+    criado_em: str
+    resolvido_por: Optional[str] = None
+    resolvido_em: Optional[str] = None
+    em_aberto: bool = False
+
+
+class AcoesOcorrencia(BaseModel):
+    """O que o perfil pode registrar agora."""
+    pode_devolver: bool
+    pode_reapresentar: bool
+    devolucao_aberta_id: Optional[int] = None
+    pode_cancelar: bool
+    pode_registrar: bool = False
+    pode_nao_conformidade: bool = False
+    pode_marcar_urgencia: bool = False
+    pode_retirar_urgencia: bool = False
+
+
+class PainelOcorrencias(BaseModel):
+    """Ocorrências da solicitação, ações permitidas e os motivos padronizados da devolução."""
+    itens: List[Ocorrencia]
+    acoes: AcoesOcorrencia
+    motivos_devolucao: List[MotivoDevolucao]
+
+
+class DevolucaoIn(BaseModel):
+    """Devolução para correção: um ou mais motivos do papel; "Outros" exige descrição."""
+    model_config = ConfigDict(extra="forbid")
+    motivos: List[str] = Field(min_length=1, max_length=20)
+    outros: Optional[str] = Field(default=None, max_length=500)
+    observacao: Optional[str] = Field(default=None, max_length=500)
+
+
+class RegistroOcorrenciaIn(BaseModel):
+    """"Registrar ocorrência": não conformidade (motivos do papel) ou texto livre.
+
+    `devolver_material` (só Recepção, antes da retirada) transforma a não conformidade em devolução.
+    """
+    model_config = ConfigDict(extra="forbid")
+    nao_conformidade: bool
+    motivos: List[str] = Field(default_factory=list, max_length=20)
+    outros: Optional[str] = Field(default=None, max_length=500)
+    descricao: Optional[str] = Field(default=None, max_length=500)
+    devolver_material: bool = False
+
+
+class ReapresentacaoIn(BaseModel):
+    """Material reapresentado corrigido, com observação opcional."""
+    model_config = ConfigDict(extra="forbid")
+    observacao: Optional[str] = Field(default=None, max_length=500)
+
+
+class CancelamentoIn(BaseModel):
+    """Cancelamento da solicitação, com motivo obrigatório."""
+    model_config = ConfigDict(extra="forbid")
     motivo: str = Field(min_length=1, max_length=500)
-    explicacao: str = Field(default="", max_length=500)
-    ocorrencia_id: Optional[int] = Field(default=None, gt=0)
 
 
-@router.get("/aghu/{numero}/ocorrencias")
-async def ocorrencias(numero: str, usuario: dict = Depends(auth_handler.decode_token),
-                      provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider)) -> dict:
-    """Lista ocorrências e decisões disponíveis para a pessoa autenticada."""
-    return await ocorrencia_controller.consultar(numero, usuario, provider)
+@router.get("/{solicitacao_id}/ocorrencias", response_model=PainelOcorrencias)
+async def ocorrencias(solicitacao_id: int, usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
+                      provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider)) -> Dict[str, Any]:
+    """Ocorrências da solicitação (devoluções, cancelamento, urgência) e o que o perfil pode registrar."""
+    return await ocorrencia_controller.listar(solicitacao_id, usuario, provider)
 
 
-@router.post("/aghu/{numero}/ocorrencias")
-async def decidir_ocorrencia(numero: str, dados: DecisaoOcorrencia, request: Request,
-                             usuario: dict = Depends(auth_handler.decode_token),
-                             provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider),
-                             aghu: AghuSolicitacaoProviderInterface = Depends(get_aghu_solicitacao_provider)) -> dict:
-    """Registra uma ocorrência ou uma decisão sobre ocorrência anterior."""
-    return await ocorrencia_controller.registrar(numero, dados.situacao, dados.motivo, dados.explicacao, dados.ocorrencia_id,
-                                                usuario, _ip(request), provider, aghu)
+@router.post("/{solicitacao_id}/ocorrencias", response_model=PainelOcorrencias)
+async def registrar_ocorrencia(solicitacao_id: int, dados: RegistroOcorrenciaIn, request: Request,
+                               usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
+                               provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider)) -> Dict[str, Any]:
+    """Registra uma não conformidade (com os motivos do papel) ou uma ocorrência com texto livre."""
+    return await ocorrencia_controller.registrar(
+        solicitacao_id, dados.nao_conformidade, dados.motivos, dados.outros, dados.descricao,
+        dados.devolver_material, usuario, _ip(request), provider)
+
+
+@router.post("/{solicitacao_id}/ocorrencias/devolucao", response_model=PainelOcorrencias)
+async def devolver(solicitacao_id: int, dados: DevolucaoIn, request: Request,
+                   usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
+                   provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider)) -> Dict[str, Any]:
+    """Recepção devolve o material para correção (antes da retirada), com os motivos do papel."""
+    return await ocorrencia_controller.devolver(
+        solicitacao_id, dados.motivos, dados.outros, dados.observacao, usuario, _ip(request), provider)
+
+
+@router.post("/{solicitacao_id}/ocorrencias/{ocorrencia_id}/reapresentacao", response_model=PainelOcorrencias)
+async def reapresentar(solicitacao_id: int, ocorrencia_id: int, dados: ReapresentacaoIn, request: Request,
+                       usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
+                       provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider)) -> Dict[str, Any]:
+    """Recepção registra que o material voltou corrigido; a solicitação pode ser retirada."""
+    return await ocorrencia_controller.reapresentar(
+        solicitacao_id, ocorrencia_id, dados.observacao, usuario, _ip(request), provider)
+
+
+@router.post("/{solicitacao_id}/ocorrencias/cancelamento", response_model=PainelOcorrencias)
+async def cancelar(solicitacao_id: int, dados: CancelamentoIn, request: Request,
+                   usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
+                   provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider)) -> Dict[str, Any]:
+    """Cancela a solicitação (perfil da fase atual, com motivo); para corrigir, o setor abre outra no AGHU."""
+    return await ocorrencia_controller.cancelar(solicitacao_id, dados.motivo, usuario, _ip(request), provider)

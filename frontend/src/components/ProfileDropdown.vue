@@ -7,7 +7,7 @@
     <button v-if="isOpen" class="fixed inset-0 z-10 cursor-default" aria-label="Fechar menu do perfil" @click="isOpen = false" />
     <div v-if="isOpen" class="absolute right-0 z-20 mt-2 w-72 rounded-lg bg-white border border-gray-200 shadow-xl p-4 space-y-3">
       <div>
-        <p class="font-semibold text-gray-900 break-words">{{ auth.nomeExibicao || 'Usuário' }}</p>
+        <p class="font-semibold text-gray-900 break-words">{{ nomeProprio(auth.user?.username, auth.nomeExibicao) || 'Usuário' }}</p>
         <p class="text-sm text-gray-500 break-all">{{ auth.user?.username }}</p>
       </div>
       <div class="border-t pt-3 text-sm space-y-1">
@@ -29,6 +29,7 @@ import { ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { UserCircleIcon } from '@heroicons/vue/24/outline';
 import { useAuthStore } from '../stores/auth';
+import { nomeProprio } from '../services/nomes';
 
 // O rótulo do perfil vem do store (mesma fonte de Configurações), não de uma lista própria.
 const auth = useAuthStore();

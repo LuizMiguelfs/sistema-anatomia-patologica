@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...helpers.formularios_fase import CAMPO_PRE_LAUDO, FASES
+from ...helpers.ocorrencias import ROTULO_MOTIVO
 from ...models.dashboard import (
     DashboardResumoResponse, FilaFase, IndicadoresGerenciais, OrigemDados, ResumoOperacional, RetratoFilas,
 )
@@ -35,8 +36,11 @@ CRITERIOS: dict[str, str] = {
     ),
     "percentual_automacao": "Não mensurado: é preciso instrumentar campos recuperados do AGHU e total de campos elegíveis.",
     "percentual_rastreabilidade": "Não mensurado: requer conjunto mínimo aprovado de eventos rastreáveis por material.",
-    "total_inconsistencias": "Não conformidades abertas na triagem ou em solicitações em andamento.",
-    "total_rejeicoes": "Recusas de material antes do aceite, inclusive quando houve reapresentação posterior.",
+    "total_inconsistencias": "Devoluções para correção ainda sem o material reapresentado.",
+    "total_rejeicoes": (
+        "Devoluções para correção registradas pela Recepção, inclusive as já reapresentadas. "
+        "Por motivo, cada motivo marcado conta uma vez (uma devolução pode ter vários)."
+    ),
     "total_erros_transcricao": "Não mensurado: é necessário registrar divergências de transcrição confirmadas.",
     "filas": (
         "Retrato das filas agora: não retiradas (Recepção), pendentes e urgentes de cada fase, com a mesma "
@@ -82,9 +86,13 @@ class DashboardSqliteProvider(DashboardProviderInterface):
         ocorrencias = (await self.session.execute(
             text(get_sql_query("solicitacao/dashboard_ocorrencias.sql"))
         )).mappings().one()
-        rejeicoes = (await self.session.execute(
-            text(get_sql_query("solicitacao/dashboard_rejeicoes.sql"))
-        )).mappings().all()
+        rejeicoes = sorted(
+            ({"motivo": ROTULO_MOTIVO.get(item["motivo"], item["motivo"]), "quantidade": item["quantidade"]}
+             for item in (await self.session.execute(
+                 text(get_sql_query("solicitacao/dashboard_rejeicoes.sql"))
+             )).mappings().all()),
+            key=lambda item: (-item["quantidade"], item["motivo"]),
+        )
         filas = await self._retrato_filas()
         return DashboardResumoResponse(
             origem_dados=OrigemDados.BANCO_DADOS,
@@ -95,7 +103,6 @@ class DashboardSqliteProvider(DashboardProviderInterface):
             ),
             gerencial=IndicadoresGerenciais(
                 **ocorrencias, rejeicoes_por_motivo=rejeicoes,
-                total_rejeicoes=sum(item["quantidade"] for item in rejeicoes),
             ),
             criterios=CRITERIOS,
             prazos_horas_por_tipo=self.prazos,

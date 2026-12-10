@@ -9,16 +9,13 @@ vi.mock('../services/api', () => ({ default: { put: vi.fn() } }));
 
 const base = { solicitacaoId: 9, identificador: 'HP-0009/26', urgente: false, origem: null, motivo: null };
 
-it('marca a urgência só com justificativa e avisa a tela', async () => {
+it('marca a urgência com confirmação; a observação é opcional', async () => {
   vi.mocked(api.put).mockResolvedValue({ data: { urgente: true, urgencia_origem: 'MANUAL' } });
   const tela = mount(UrgenciaSolicitacao, { props: { ...base, podeMarcar: true }, attachTo: document.body });
   await tela.get('button').trigger('click');
   await flushPromises();
+  expect(api.put).not.toHaveBeenCalled();  // abrir só pede a confirmação
   const form = document.body.querySelector('form') as HTMLFormElement;
-  form.dispatchEvent(new Event('submit'));
-  await flushPromises();
-  expect(document.body.textContent).toContain('Informe a justificativa.');
-  expect(api.put).not.toHaveBeenCalled();
 
   const campo = document.body.querySelector('textarea') as HTMLTextAreaElement;
   campo.value = 'Cirurgia oncológica agendada (fictício)';
@@ -38,12 +35,11 @@ it('Congelação mostra a origem e não oferece retirar a urgência', () => {
   expect(tela.find('button').exists()).toBe(false);
 });
 
-it('alerta da fila aparece com o selo de dados fictícios na demonstração', () => {
+it('alerta da fila diz só quantas urgentes aguardam', () => {
   const tela = mount(AlertaUrgencia, {
-    props: { alerta: { urgentes: 2, mais_antiga_solicitada_em: '2026-11-22' }, onde: 'na Microscopia', demonstracao: true },
+    props: { alerta: { urgentes: 2, mais_antiga_solicitada_em: '2026-11-22' }, onde: 'na Microscopia' },
   });
-  expect(tela.get('[role="alert"]').text()).toContain('2 solicitações urgentes aguardam na Microscopia.');
-  expect(tela.text()).toContain('Demonstração · dados fictícios');
+  expect(tela.get('[role="alert"]').text()).toBe('2 solicitações urgentes aguardam na Microscopia.');
   const vazio = mount(AlertaUrgencia, { props: { alerta: { urgentes: 0, mais_antiga_solicitada_em: null }, onde: 'na Microscopia' } });
   expect(vazio.find('[role="alert"]').exists()).toBe(false);
 });

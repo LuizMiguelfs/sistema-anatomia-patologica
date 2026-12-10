@@ -5,6 +5,10 @@
 SELECT c.id, c.identificador_interno, c.solicitacao_aghu, c.paciente_nome, c.prontuario_aghu,
        c.responsavel, c.tipo_exame, c.etapa_atual, c.status, c.urgente, c.urgencia_origem, c.urgencia_motivo, c.criado_em, c.atualizado_em, c.retirado_em, c.retirado_por,
        c.pedido_aghu_em, c.recebido_aghu_em,
+       EXISTS (SELECT 1 FROM solicitacao_inconformidades o
+                WHERE o.solicitacao_id = c.id AND o.situacao IN ('ABERTA', 'DEVOLVIDA') AND o.resolvido_em IS NULL) AS devolvida,
+       (SELECT json_group_array(json_object('amostra_aghu', a.amostra_aghu, 'descricao', a.descricao))
+          FROM solicitacao_amostras a WHERE a.solicitacao_id = c.id) AS amostras_json,
        (SELECT COUNT(*) FROM solicitacao_amostras a WHERE a.solicitacao_id = c.id) AS qtd_amostras,
        (SELECT GROUP_CONCAT(COALESCE(a.descricao, 'Amostra ' || a.amostra_aghu), '; ')
           FROM solicitacao_amostras a WHERE a.solicitacao_id = c.id) AS descricao_amostras

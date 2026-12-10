@@ -42,10 +42,10 @@ MATRIZ_SOLICITACOES: Dict[str, set] = {
 }
 
 MATRIZ_FASES: Dict[str, Dict[str, set]] = {
-    "MACROSCOPIA": {"salvar": {RESIDENTE}, "concluir": {RESIDENTE}},
+    "MACROSCOPIA": {"salvar": {RESIDENTE, LABORATORIO}, "concluir": {RESIDENTE, LABORATORIO}},
     "CONGELACAO": {"salvar": {RESIDENTE, PRECEPTORIA}, "concluir": {PRECEPTORIA}},
     "PROCESSAMENTO": {"salvar": {LABORATORIO}, "concluir": {LABORATORIO}},
-    "IHQ": {"salvar": {LABORATORIO}, "concluir": {LABORATORIO}},
+    "IHQ": {"salvar": {RESIDENTE, PRECEPTORIA}, "concluir": {RESIDENTE, PRECEPTORIA}},
     "MICROSCOPIA": {"salvar": {RESIDENTE, PRECEPTORIA}, "concluir": {PRECEPTORIA}},
     "REVISAO": {"salvar": {RESIDENTE, PRECEPTORIA}, "concluir": {PRECEPTORIA}},
 }
@@ -127,6 +127,13 @@ class Cenario:
                 "UPDATE solicitacoes_exame SET etapa_atual = ?, retirado_em = ?, retirado_por = ? WHERE id = ?",
                 (etapa, datetime.now(timezone.utc).isoformat(), "preparo.teste", solicitacao_id),
             )
+            if etapa == "PROCESSAMENTO":  # as lâminas saem dos cassetes da macro
+                conn.execute(
+                    "INSERT INTO solicitacao_fases (solicitacao_id, etapa, situacao, dados, salvo_por, salvo_em) "
+                    "VALUES (?, 'MACROSCOPIA', 'CONCLUIDA', ?, 'preparo.teste', ?)",
+                    (solicitacao_id, '{"cassetes": [{"identificacao": "A1", "descricao": "F", "fragmentos": 1, '
+                     '"fragmentos_varios": false}]}', datetime.now(timezone.utc).isoformat()),
+                )
         return solicitacao_id
 
 
@@ -137,6 +144,7 @@ def _valor_ficticio(campo: Dict[str, Any]) -> Any:
         "sim_nao": True,
         "opcao": (campo.get("opcoes") or [None])[0],
         "cassetes": [{"identificacao": "A1", "descricao": "Fragmento", "fragmentos": 1, "fragmentos_varios": False}],
+        "laminas": [{"cassete": "A", "coloracao": "HE"}],
     }.get(campo["tipo"], "Texto fictício")
 
 
@@ -234,17 +242,20 @@ def test_concluir_na_fase(cenario, etapa):
 
 
 # ---------------------------------------------------------------------------
-# "Vê tudo, edita só o seu"
+# "A fila é de quem trabalha nela; o exame, todos consultam; edita só o seu"
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("etapa", list(MATRIZ_FASES))
-def test_todos_veem_e_flags_seguem_a_matriz(cenario, etapa):
+def test_fila_do_perfil_exame_para_todos_e_flags_seguem_a_matriz(cenario, etapa):
     solicitacao_id = cenario.na_fase(etapa)
     restritos = CAMPOS_RESTRITOS.get(etapa, {})
     for perfil in PERFIS:
         cab = _cabecalho(perfil)
         fila = cenario.client.get(f"/api/fases/{etapa}/fila", headers=cab)
-        assert fila.status_code == 200, f"{perfil} não conseguiu ver a fila de {etapa}"
-        assert solicitacao_id in [i["id"] for i in fila.json()["items"]]
+        if perfil == "CHEFIA" or perfil in MATRIZ_FASES[etapa]["salvar"] or (perfil, etapa) == ("PRECEPTORIA", "MACROSCOPIA"):
+            assert fila.status_code == 200, f"{perfil} não conseguiu ver a fila de {etapa}"
+            assert solicitacao_id in [i["id"] for i in fila.json()["items"]]
+        else:
+            assert fila.status_code == 403, f"{perfil} não deveria ver a fila de {etapa}"
 
         form = cenario.client.get(f"/api/fases/{etapa}/solicitacoes/{solicitacao_id}", headers=cab)
         assert form.status_code == 200, f"{perfil} não conseguiu abrir o formulário de {etapa}"

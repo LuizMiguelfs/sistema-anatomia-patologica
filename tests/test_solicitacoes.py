@@ -220,6 +220,7 @@ def _formulario_completo(etapa: str, tipo: str = "HP") -> Dict[str, Any]:
             "sim_nao": True,
             "opcao": (c.get("opcoes") or ["x"])[0],
             "cassetes": cassetes,
+            "laminas": [{"cassete": "A", "coloracao": "HE"}, {"cassete": "B", "coloracao": "HE"}],
         }.get(c["tipo"], "Texto fictício")
 
     return {c["nome"]: valor(c) for c in campos_da_fase(etapa, tipo)}
@@ -252,7 +253,7 @@ async def test_status_derivado_arquivado_e_nao_avanca_depois():
     p = FakeProvider()
     await _abrir(p)
     await retirada_controller.marcar_retirado(1, RECEPCAO, None, p)
-    assert await _status(_concluir(p, "MACROSCOPIA", LAB)) == 403  # Macroscopia é dos Residentes
+    assert await _status(_concluir(p, "MACROSCOPIA", PATOLOGISTA)) == 403  # Macroscopia é dos residentes e técnicos
     await _concluir(p, "MACROSCOPIA", RESIDENTE)
     await _concluir(p, "PROCESSAMENTO", LAB)  # PROCESSAMENTO -> MICROSCOPIA
     await _concluir(p, "MICROSCOPIA", PATOLOGISTA)

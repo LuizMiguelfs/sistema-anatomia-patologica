@@ -30,7 +30,7 @@ AGHU = {
     "800001": {"tipo_exame": "HP", "data_solicitacao": "2026-03-12"},
     "800002": {"tipo_exame": "HP", "data_solicitacao": "2026-03-10"},
     "800003": {"tipo_exame": "HP"},  # sem data do pedido: vale a abertura no SAP
-    "800004": {"tipo_exame": "HP", "data_solicitacao": "2026-03-15", "urgente": True},  # urgente no AGHU
+    "800004": {"tipo_exame": "HP", "data_solicitacao": "2026-03-15", "urgente": True},  # campo ignorado pelo SAP
     "800005": {"tipo_exame": "CO", "data_solicitacao": "2026-03-14", "urgente": False},  # Congelação
     "800006": {"tipo_exame": "HP", "data_solicitacao": "2026-03-11"},
 }
@@ -81,6 +81,11 @@ def api(tmp_path, monkeypatch):
                 resposta = client.post("/api/solicitacoes", json={"solicitacao_aghu": numero}, headers=REC)
                 assert resposta.status_code == 201, resposta.text
                 ids[numero] = resposta.json()["id"]
+            # 800004 já estava urgente por uma marcação anterior no SAP (sem trilha neste teste):
+            # é a urgente "antiga" que as ordenações abaixo usam.
+            with sqlite3.connect(db) as conn:
+                conn.execute("UPDATE solicitacoes_exame SET urgente = 1, urgencia_origem = 'MANUAL', "
+                             "urgencia_motivo = 'Marcação anterior (fictícia)' WHERE id = ?", (ids["800004"],))
             yield client, db, ids
     finally:
         app.dependency_overrides.pop(get_aghu_solicitacao_provider, None)
@@ -104,15 +109,18 @@ def _numeros(itens: List[Dict[str, Any]]) -> List[str]:
 # Congelação sempre urgente                                                   #
 # --------------------------------------------------------------------------- #
 def test_congelacao_abre_urgente_mesmo_sem_urgencia_no_aghu(api):
-    client, _, ids = api
+    client, db, ids = api
     co = client.get(f"/api/solicitacoes/{ids['800005']}", headers=REC).json()
     assert co["urgente"] is True
     assert co["urgencia_origem"] == "TIPO_EXAME"
     assert co["acoes"]["pode_retirar_urgencia"] is False
     hp = client.get(f"/api/solicitacoes/{ids['800001']}", headers=REC).json()
     assert (hp["urgente"], hp["urgencia_origem"]) == (False, None)
-    aghu = client.get(f"/api/solicitacoes/{ids['800004']}", headers=REC).json()
-    assert (aghu["urgente"], aghu["urgencia_origem"]) == (True, "AGHU")
+    # Um campo "urgente" vindo do AGHU não deixa a solicitação urgente: o AGHU não informa urgência.
+    with sqlite3.connect(db) as con:
+        abertura = con.execute("SELECT dados_novos FROM audit_logs WHERE acao = 'ABRIR_SOLICITACAO' AND recurso = ?",
+                               (f"solicitacao:{ids['800004']}",)).fetchone()
+    assert (json.loads(abertura[0])["urgente"], json.loads(abertura[0])["urgencia_origem"]) == (False, None)
 
 
 def test_congelacao_nao_perde_a_urgencia_nem_pela_api_nem_pelo_banco(api):
@@ -129,12 +137,53 @@ def test_congelacao_nao_perde_a_urgencia_nem_pela_api_nem_pelo_banco(api):
     assert _auditoria(db, "RETIRAR_URGENCIA") == []
 
 
-def test_urgencia_que_veio_do_aghu_nao_e_retirada_no_sap(api):
-    client, _, ids = api
-    resposta = _urgencia(client, ids["800004"], False, headers=PAT)
-    assert resposta.status_code == 409
-    assert "AGHU" in resposta.json()["detail"]
-    assert client.get(f"/api/solicitacoes/{ids['800004']}", headers=PAT).json()["urgente"] is True
+def test_migracao_converte_urgencia_de_origem_aghu_em_marcacao_do_sap(tmp_path, monkeypatch):
+    """Solicitações com a antiga origem AGHU continuam urgentes e passam a poder ser retiradas no SAP."""
+    db = tmp_path / "app.db"
+    monkeypatch.setenv("SQLITE_DSN", f"sqlite+aiosqlite:///{db}")
+    cfg = Config("alembic.ini")
+    command.upgrade(cfg, "20261202_urgencia")
+    with sqlite3.connect(db) as con:
+        colunas = [c[1] for c in con.execute("PRAGMA table_info(solicitacoes_exame)")]
+        obrigatorias = {
+            "identificador_interno": "HP-0001/26", "solicitacao_aghu": "1", "paciente_codigo_aghu": "1",
+            "paciente_nome": "FICTICIO", "tipo_exame": "HP", "etapa_atual": "RECEPCAO", "status": "EM_ANDAMENTO",
+            "urgente": 1, "urgencia_origem": "AGHU", "criado_por": "teste", "criado_em": "2026-01-01T00:00:00",
+            "atualizado_em": "2026-01-01T00:00:00", "ativo": 1,
+        }
+        valores = {k: v for k, v in obrigatorias.items() if k in colunas}
+        con.execute(f"INSERT INTO solicitacoes_exame ({', '.join(valores)}) VALUES ({', '.join('?' * len(valores))})",
+                    list(valores.values()))
+    command.upgrade(cfg, "head")
+    with sqlite3.connect(db) as con:
+        urgente, origem, motivo = con.execute(
+            "SELECT urgente, urgencia_origem, urgencia_motivo FROM solicitacoes_exame").fetchone()
+    assert (urgente, origem, motivo) == (1, "MANUAL", None)  # nenhum texto inventado no motivo
+
+
+def test_migracao_tira_o_texto_padrao_posto_no_motivo_da_urgencia(tmp_path, monkeypatch):
+    """Bancos que já passaram pela conversão perdem o texto "Urgência registrada antes de o SAP exigir
+    justificativa."; motivos escritos por alguém ficam."""
+    db = tmp_path / "app.db"
+    monkeypatch.setenv("SQLITE_DSN", f"sqlite+aiosqlite:///{db}")
+    cfg = Config("alembic.ini")
+    command.upgrade(cfg, "20261209_ocorrencias")
+    with sqlite3.connect(db) as con:
+        colunas = [c[1] for c in con.execute("PRAGMA table_info(solicitacoes_exame)")]
+        for n, motivo in ((1, "Urgência registrada antes de o SAP exigir justificativa."), (2, "Cirurgia agendada (fictício)")):
+            linha = {
+                "identificador_interno": f"HP-000{n}/26", "solicitacao_aghu": str(n), "paciente_codigo_aghu": "1",
+                "paciente_nome": "FICTICIO", "tipo_exame": "HP", "etapa_atual": "RECEPCAO", "status": "EM_ANDAMENTO",
+                "urgente": 1, "urgencia_origem": "MANUAL", "urgencia_motivo": motivo, "criado_por": "teste",
+                "criado_em": "2026-01-01T00:00:00", "atualizado_em": "2026-01-01T00:00:00", "ativo": 1,
+            }
+            valores = {k: v for k, v in linha.items() if k in colunas}
+            con.execute(f"INSERT INTO solicitacoes_exame ({', '.join(valores)}) VALUES ({', '.join('?' * len(valores))})",
+                        list(valores.values()))
+    command.upgrade(cfg, "head")
+    with sqlite3.connect(db) as con:
+        motivos = [m for (m,) in con.execute("SELECT urgencia_motivo FROM solicitacoes_exame ORDER BY id")]
+    assert motivos == [None, "Cirurgia agendada (fictício)"]
 
 
 # --------------------------------------------------------------------------- #
@@ -152,17 +201,21 @@ def test_so_recepcao_e_preceptoria_marcam_urgencia(api):
     assert matriz["marcar_urgencia"] == ["RECEPCAO", "PRECEPTORIA"]
 
 
-@pytest.mark.parametrize("corpo, esperado", [
-    ({"urgente": True, "motivo": "   "}, 422),  # só espaços: recusado pela regra de negócio
-    ({"urgente": True}, 400),  # sem o campo: recusado na validação do corpo
-    ({"urgente": True, "motivo": ""}, 400),
-])
-def test_marcar_urgencia_exige_justificativa(api, corpo, esperado):
+@pytest.mark.parametrize("corpo", [{"urgente": True}, {"urgente": True, "motivo": ""}, {"urgente": True, "motivo": "   "}])
+def test_marcar_urgencia_nao_exige_justificativa(api, corpo):
+    """A tela pede só a confirmação: a observação é opcional e a marcação fica auditada mesmo sem ela."""
     client, db, ids = api
     resposta = client.put(f"/api/solicitacoes/{ids['800001']}/urgencia", json=corpo, headers=REC)
-    assert resposta.status_code == esperado
-    assert client.get(f"/api/solicitacoes/{ids['800001']}", headers=REC).json()["urgente"] is False
-    assert _auditoria(db, "MARCAR_URGENCIA") == []
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json()["urgente"] is True
+    [log] = _auditoria(db, "MARCAR_URGENCIA")
+    assert json.loads(log["dados_novos"])["motivo"] is None
+
+
+def test_observacao_da_urgencia_tem_limite(api):
+    client, _, ids = api
+    resposta = client.put(f"/api/solicitacoes/{ids['800001']}/urgencia", json={"urgente": True, "motivo": "x" * 501}, headers=REC)
+    assert resposta.status_code in (400, 422)
 
 
 def test_marcar_e_retirar_urgencia_manual_fica_auditado(api):
@@ -310,4 +363,5 @@ def test_migracao_corrige_congelacao_sem_urgencia_e_registra_a_origem(tmp_path, 
     command.upgrade(config, "head")
     with sqlite3.connect(db) as con:
         linhas = con.execute("SELECT tipo_exame, urgente, urgencia_origem FROM solicitacoes_exame ORDER BY id").fetchall()
-    assert linhas == [("CO", 1, "TIPO_EXAME"), ("HP", 1, "AGHU"), ("HP", 0, None)]
+    # A urgente antiga recebe a origem AGHU em 20261202 e vira marcação do SAP em 20261209 (o AGHU não informa urgência).
+    assert linhas == [("CO", 1, "TIPO_EXAME"), ("HP", 1, "MANUAL"), ("HP", 0, None)]

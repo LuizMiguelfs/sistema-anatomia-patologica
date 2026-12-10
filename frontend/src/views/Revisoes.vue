@@ -12,10 +12,10 @@
       <div v-for="item in revisoes" :key="item.id" class="flex flex-wrap items-center justify-between gap-3 border-t py-3 text-sm">
         <div>
           <p class="font-mono font-semibold">{{ item.identificador_interno }} · AGHU {{ item.solicitacao_aghu }}</p>
-          <p>{{ item.paciente_nome }} · {{ rotuloEtapa(item.etapa_atual) }}</p>
+          <p>{{ formatarNome(item.paciente_nome) }} · {{ rotuloEtapa(item.etapa_atual) }}</p>
           <p class="text-xs text-gray-500">{{ item.situacao_revisao === 'EM_REVISAO' ? 'Pré-laudo para revisão' : 'Rascunho' }} · {{ item.salvo_por }} · {{ formatarDataHora(item.salvo_em) }}</p>
         </div>
-        <Button variant="primary" @click="selecionado = item">Abrir formulário</Button>
+        <Button variant="primary" @click="abrir(item)">Abrir exame</Button>
       </div>
     </section>
     <section class="rounded-lg border border-gray-200 bg-white p-4">
@@ -25,7 +25,7 @@
       <div v-for="item in pendentes" :key="item.id" class="flex flex-wrap items-center justify-between gap-3 border-t py-3 text-sm">
         <div>
           <p class="font-mono font-semibold">{{ item.identificador_interno }} · AGHU {{ item.solicitacao_aghu }}</p>
-          <p>{{ item.paciente_nome }}</p>
+          <p>{{ formatarNome(item.paciente_nome) }}</p>
           <p class="text-xs font-medium" :class="item.status === 'LAUDO_LIBERADO' ? 'text-green-700' : 'text-amber-700'">
             {{ item.status === 'LAUDO_LIBERADO' ? 'Liberação fictícia registrada · pronto para arquivar' : 'Aguardando evento de liberação' }}
           </p>
@@ -36,21 +36,23 @@
         </div>
       </div>
     </section>
-    <FormularioFase :show="selecionado !== null" :etapa="selecionado?.etapa_atual || 'MICROSCOPIA'"
-      :solicitacao-id="selecionado?.id ?? null" @close="selecionado = null" @alterado="carregar" />
   </div>
 </template>
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import Button from '../components/Button.vue';
-import FormularioFase from '../components/FormularioFase.vue';
-import { formatarDataHora, mensagemErro, rotuloEtapa } from '../services/solicitacoes';
+import { formatarDataHora, formatarNome, mensagemErro, rotuloEtapa } from '../services/solicitacoes';
 import { consultarPermissoes } from '../services/permissoes';
 import { arquivarSolicitacao, listarPendentesLiberacao, listarRevisoes, simularLiberacao } from '../services/laudos';
 import type { ItemRevisao, PendenteLiberacao } from '../services/laudos';
 const revisoes = ref<ItemRevisao[]>([]);
 const pendentes = ref<PendenteLiberacao[]>([]);
-const selecionado = ref<ItemRevisao | null>(null);
+const router = useRouter();
+/** Abre a tela do exame na fase em revisão. */
+function abrir(item: ItemRevisao): void {
+  router.push({ name: 'Exame', params: { id: item.id }, query: { fase: item.etapa_atual } });
+}
 const erro = ref('');
 const aviso = ref('');
 const carregando = ref(false);

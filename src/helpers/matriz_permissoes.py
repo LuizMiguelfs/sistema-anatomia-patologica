@@ -3,7 +3,7 @@
 As permissões do formulário vêm da mesma definição usada pela API (FASES), evitando
 uma segunda matriz inconsistente no frontend. Qualquer mutação exige verificação no servidor.
 """
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from .formularios_fase import FASES
 
@@ -12,6 +12,26 @@ TODOS = set(PERFIS)
 #: Marcação manual de urgência (com justificativa e auditoria): a Recepção, na entrada do material,
 #: e a Preceptoria, pela decisão clínica. Proposta para validação com a Chefia do UACAP.
 MARCAR_URGENCIA = ("RECEPCAO", "PRECEPTORIA")
+
+
+#: A Chefia acompanha o setor inteiro: vê todas as filas no menu.
+VE_TODAS_AS_FILAS = ("CHEFIA",)
+
+
+#: Filas que o perfil acompanha sem editar o formulário da fase.
+FILAS_ACOMPANHADAS = {"PRECEPTORIA": ("MACROSCOPIA",)}
+
+
+def fases_no_menu(perfil: str) -> List[str]:
+    """Filas que o perfil vê no menu: as fases em que ele trabalha (edita o formulário) e as que
+    acompanha (o patologista vê a Macroscopia).
+
+    Início, Solicitações de exames e Configurações aparecem para todos. A tela do exame continua
+    mostrando todas as fases (em leitura), para quem chegar ao exame por Solicitações.
+    """
+    p = str(perfil or "").upper()
+    extras = FILAS_ACOMPANHADAS.get(p, ())
+    return [f["etapa"] for f in FASES if p in VE_TODAS_AS_FILAS or p in f["salvar"] or f["etapa"] in extras]
 
 
 def matriz_inicial() -> Dict[str, Any]:
@@ -26,6 +46,7 @@ def matriz_inicial() -> Dict[str, Any]:
         "arquivar": ["PRECEPTORIA"],
         "marcar_urgencia": list(MARCAR_URGENCIA),
         "configuracoes": ["CHEFIA"],
+        "filas_no_menu": {p: fases_no_menu(p) for p in PERFIS},
         "fases": {
             f["etapa"]: {
                 "consultar": list(PERFIS),
@@ -51,6 +72,7 @@ def capacidades_do_perfil(perfil: str) -> Dict[str, Any]:
         "pode_liberar_laudo": p in m["liberar_laudo"],
         "pode_arquivar": p in m["arquivar"],
         "pode_marcar_urgencia": p in m["marcar_urgencia"],
+        "fases_no_menu": fases_no_menu(p),
         "fases": {
             etapa: {
                 "pode_consultar": p in regras["consultar"],

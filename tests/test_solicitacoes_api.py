@@ -218,8 +218,12 @@ def test_so_retirada_e_formulario_avancam_a_etapa():
         ("POST", "/api/solicitacoes/{solicitacao_id}/retornar"),
         ("POST", "/api/solicitacoes/{solicitacao_id}/sincronizar-aghu"),  # só dados cadastrais
         ("PUT", "/api/solicitacoes/{solicitacao_id}/urgencia"),  # só a prioridade, não muda a etapa
-        ("POST", "/api/solicitacoes/aghu/{numero}/ocorrencias"),
+        ("POST", "/api/solicitacoes/{solicitacao_id}/ocorrencias"),  # registra; só a devolução bloqueia (na Recepção)
+        ("POST", "/api/solicitacoes/{solicitacao_id}/ocorrencias/devolucao"),  # só na Recepção, antes da retirada
+        ("POST", "/api/solicitacoes/{solicitacao_id}/ocorrencias/{ocorrencia_id}/reapresentacao"),
+        ("POST", "/api/solicitacoes/{solicitacao_id}/ocorrencias/cancelamento"),  # encerra; perfil da fase atual
         ("PUT", "/api/fases/{etapa}/solicitacoes/{solicitacao_id}/responsavel"),
+        ("POST", "/api/fases/{etapa}/distribuicao"),  # só o responsável (Macroscopia), não muda a etapa
         ("PUT", "/api/fases/{etapa}/solicitacoes/{solicitacao_id}"),  # rascunho, não avança
         ("POST", "/api/fases/{etapa}/solicitacoes/{solicitacao_id}/concluir"),  # exige obrigatórios
     }

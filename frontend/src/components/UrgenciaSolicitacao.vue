@@ -14,30 +14,29 @@
     <button
       v-if="podeMarcar"
       type="button"
-      class="text-sm font-medium text-red-700 hover:underline"
-      :class="compacto ? '' : 'mt-1'"
+      class="text-sm font-medium text-red-700"
+      :class="compacto ? 'hover:underline' : 'mt-3 rounded-md bg-red-600 px-3 py-2 font-semibold text-white shadow-sm hover:bg-red-700'"
       @click="abrir(true)"
     >Marcar como urgente</button>
     <button
       v-else-if="podeRetirar"
       type="button"
-      class="text-sm font-medium text-gray-700 hover:underline"
-      :class="compacto ? '' : 'mt-1'"
+      class="text-sm font-medium text-gray-700"
+      :class="compacto ? 'hover:underline' : 'mt-3 rounded-md border border-gray-300 bg-white px-3 py-2 hover:bg-gray-50'"
       @click="abrir(false)"
     >Retirar urgência</button>
 
     <Modal :show="acao !== null" @close="fechar">
       <template #header>{{ acao ? 'Marcar como urgente' : 'Retirar urgência' }} · <span class="font-mono">{{ identificador }}</span></template>
       <form class="space-y-3 text-sm" @submit.prevent="confirmar">
-        <p v-if="acao">A solicitação passa para o topo das filas. A justificativa fica registrada no histórico e na auditoria.</p>
-        <p v-else>A solicitação volta à prioridade normal. A justificativa fica registrada no histórico e na auditoria.</p>
-        <label :for="idCampo" class="block font-medium text-gray-700">Justificativa<span class="text-red-600"> *</span></label>
+        <p v-if="acao">Marcar <strong class="font-mono">{{ identificador }}</strong> como urgente? A solicitação passa para o topo das filas e a marcação fica nas ocorrências.</p>
+        <p v-else>Retirar a urgência de <strong class="font-mono">{{ identificador }}</strong>? A solicitação volta à prioridade normal e a retirada fica nas ocorrências.</p>
+        <label :for="idCampo" class="block font-medium text-gray-700">Observação <span class="font-normal text-gray-500">(opcional)</span></label>
         <textarea
           :id="idCampo"
           v-model="justificativa"
           rows="3"
           :maxlength="MAX_MOTIVO_URGENCIA"
-          required
           class="w-full rounded border border-gray-300 p-2"
         ></textarea>
         <p v-if="erro" class="rounded bg-red-50 p-2 text-red-700" role="alert">{{ erro }}</p>

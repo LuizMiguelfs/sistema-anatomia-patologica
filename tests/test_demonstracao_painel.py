@@ -65,12 +65,16 @@ def test_demonstracao_painel_e_busca(tmp_path: Path, monkeypatch: pytest.MonkeyP
         assert filas["urgentes"] == urgentes
         assert filas["aguardando_patologista"] == sum(por_fase.values())
         qualidade = resumo["gerencial"]
+        # Quatro devoluções fictícias: três já reapresentadas e uma aguardando o material corrigido.
         assert qualidade["rejeicoes_por_motivo"] == [
-            {"motivo": "Identificação incompleta", "quantidade": 2},
-            {"motivo": "Frasco inadequado", "quantidade": 1},
+            {"motivo": "Etiqueta, identificação do paciente na peça ou requisição ilegível", "quantidade": 2},
+            {"motivo": "Acondicionamento inadequado ou sem fixador", "quantidade": 1},
+            {"motivo": "Lateralidade divergente ou não informada", "quantidade": 1},
+            {"motivo": "Quantidade de frascos não confere com o descrito no AGHU", "quantidade": 1},
         ]
-        assert qualidade["total_rejeicoes"] == 3
-        assert qualidade["total_inconsistencias"] == 0
+        assert qualidade["total_rejeicoes"] == 4
+        assert qualidade["total_inconsistencias"] == 1
+        assert sum(item["devolvida"] for item in recepcao["items"]) == 1
         assert qualidade["total_erros_transcricao"] is None
         assert resumo["operacional"]["solicitacoes_atrasadas"] is None
         print(f"Exames={resumo['operacional']['total_solicitacoes']}, recepção={recepcao['total']}, "

@@ -43,12 +43,12 @@ function formulario(extra: Partial<Formulario> = {}, editavel: Record<string, bo
   };
 }
 
-async function montar(resposta: Formulario) {
+async function montar(resposta: Formulario, props: Record<string, unknown> = {}) {
   obterFormulario.mockResolvedValue(resposta);
   const wrapper = mount(FormularioFase, {
-    props: { show: true, etapa: 'MICROSCOPIA', solicitacaoId: 7 },
-    // Modal usa teleport; a linha do tempo (quando existir) não é o foco aqui.
-    global: { stubs: { teleport: true, LinhaDoTempo: true } },
+    props: { etapa: 'MICROSCOPIA', solicitacaoId: 7, ...props },
+    // A confirmação usa Modal com teleport.
+    global: { stubs: { teleport: true } },
   });
   await flushPromises();
   return wrapper;
@@ -68,7 +68,7 @@ describe('FormularioFase', () => {
   it('carrega o formulário da solicitação aberta', async () => {
     const w = await montar(formulario());
     expect(obterFormulario).toHaveBeenCalledWith('MICROSCOPIA', 7);
-    expect(w.text()).toContain('HP-0007/26');
+    expect(w.text()).toContain('Microscopia');
     expect(w.text()).toContain('Pendente · nada registrado ainda nesta fase.');
   });
 
@@ -155,5 +155,26 @@ describe('FormularioFase', () => {
     await flushPromises();
     expect(w.find('[role="alert"]').text()).toContain('Preencha os campos obrigatórios: Diagnóstico');
     expect(w.emitted('alterado')).toBeUndefined();
+  });
+
+  it('fase consultada pela linha do tempo fica só para leitura, mesmo para quem edita', async () => {
+    const w = await montar(formulario({ dados: { pre_laudo: 'Texto' } }), { somenteLeitura: true });
+    expect(w.find('#campo-pre_laudo').attributes('disabled')).toBeDefined();
+    expect(w.text()).toContain('Consulta: esta não é a fase aberta do exame.');
+    expect(botao(w, 'Salvar')).toBeUndefined();
+    expect(botao(w, 'Concluído')).toBeUndefined();
+  });
+
+  it('com IHQ em andamento, a confirmação avisa antes de concluir', async () => {
+    const preenchido = formulario({ ihq_em_andamento: true, dados: { pre_laudo: 'x', diagnostico: 'y' } });
+    concluirFormulario.mockResolvedValue({ ...preenchido, situacao: 'CONCLUIDA' });
+    const w = await montar(preenchido);
+    expect(w.text()).toContain('Há uma IHQ em andamento para esta solicitação.');
+    await botao(w, 'Concluído')!.trigger('click');
+    expect(w.text()).toContain('O IHQ desta solicitação ainda não foi concluído. Concluir mesmo assim?');
+    expect(concluirFormulario).not.toHaveBeenCalled();
+    await botao(w, 'Confirmar conclusão')!.trigger('click');
+    await flushPromises();
+    expect(concluirFormulario).toHaveBeenCalledTimes(1);
   });
 });

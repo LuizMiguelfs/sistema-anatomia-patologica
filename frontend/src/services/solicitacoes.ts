@@ -20,7 +20,7 @@ export interface SolicitacaoExame {
   etapa_atual: string;
   status: string;
   urgente: boolean;
-  /** Por que é urgente: TIPO_EXAME (Congelação), AGHU ou MANUAL. */
+  /** Por que é urgente: TIPO_EXAME (Congelação) ou MANUAL (marcada no SAP). */
   urgencia_origem?: string | null;
   urgencia_motivo?: string | null;
   /** Abertura no SAP (aceite da Recepção): marco de abertura aprovado. */
@@ -35,6 +35,10 @@ export interface SolicitacaoExame {
   recebido_aghu_em?: string | null;
   qtd_amostras: number;
   descricao_amostras: string | null;
+  /** Cada amostra com o número do AGHU (<solicitação>-<n>). */
+  amostras?: { amostra_aghu: string | number; descricao?: string | null; id_aghu: string; identificador: string }[];
+  /** Devolvida para correção, aguardando o material reapresentado. */
+  devolvida?: boolean;
 }
 
 export interface PaginaSolicitacoes {
@@ -159,7 +163,7 @@ export interface PreviaAghu {
 /** Amostra da solicitação aberta no SAP, com rótulo interno (`HP-0001/26-A2`). */
 export interface SolicitacaoAberta {
   acoes?: { pode_retornar: boolean; destinos_encaminhamento: string[] };
-  cassetes?: { identificacao: string; descricao: string }[];
+  cassetes?: { identificacao: string; descricao: string; amostra_aghu?: string | null }[];
   id: number;
   identificador_interno: string;
   solicitacao_aghu?: string | number;
@@ -169,6 +173,10 @@ export interface SolicitacaoAberta {
   pedido_aghu_em?: string | null;
   recebido_aghu_em?: string | null;
   amostras: { amostra_aghu: string | number; descricao?: string | null; id_aghu?: string; identificador?: string }[];
+  /** Encaminhada por outra fase e ainda sem retorno: de onde veio, por quê, quem e quando. */
+  encaminhamento?: { etapa_origem: string; motivo: string | null; usuario: string | null; criado_em: string | null } | null;
+  /** Devolvida para correção, aguardando o material reapresentado. */
+  devolvida?: boolean;
 }
 
 /** Motivos que impedem a abertura (mesmas pendências do backend), em texto para a Recepção. */
@@ -256,6 +264,22 @@ export function mensagemErro(error: unknown, padrao = 'Não foi possível conclu
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail) && detail[0]?.msg) return String(detail[0].msg);
   return padrao;
+}
+
+/** O AGHU manda o nome em maiúsculas; nas telas, em caixa normal (preposições em minúsculas). */
+export function formatarNome(nome: string | null | undefined): string {
+  const menores = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
+  return (nome || '').trim().toLocaleLowerCase('pt-BR').split(/\s+/).map((parte, i) => (
+    i > 0 && menores.has(parte) ? parte : parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1)
+  )).join(' ');
+}
+
+/** Dia/mês e hora, sem o ano, no fuso do hospital (para colunas estreitas das filas). */
+export function formatarDiaHora(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('pt-BR', {
+    timeZone: 'America/Recife', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+  });
 }
 
 /** Data e hora no fuso do hospital (America/Recife). */

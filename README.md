@@ -1,4 +1,4 @@
-# Gestão Digital da Anatomia Patológica — SAP
+# SAP — Sistema de Anatomia Patológica
 
 Sistema de acompanhamento das **solicitações de exame** do Serviço de Anatomia Patológica do
 HC-UFPE, da Recepção ao Arquivo. A especificação completa (problema, regras de negócio,

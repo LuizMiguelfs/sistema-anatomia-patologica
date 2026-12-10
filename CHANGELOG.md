@@ -1,5 +1,74 @@
 # Registro de alterações — pacote de refino
 
+## Não lançado — Fragmentos sem digitar duas vezes e nomes no lugar dos logins
+
+- **Macroscopia:** a quantidade de fragmentos é registrada só nos cassetes (lista de 1 a 10 ou "vários") e o card da descrição a usa no texto (soma dos cassetes da amostra, ou "vários"). Os cassetes passam a vir antes da descrição no formulário.
+- **Nomes:** responsável, quem retirou, quem salvou ou concluiu uma fase, autores de ocorrências e do histórico aparecem pelo nome cadastrado, não pelo login de rede (`GET /api/permissoes/nomes`).
+- **Início:** saem o quadro "Critério de prazo e cobertura", a explicação de "Aguardando o patologista", o aviso de ambiente demonstrativo e o dicionário de indicadores.
+- **Processamento Técnico:** sai o campo "Início do processamento" (Histotécnico ou Preparo manual).
+- **Nome no SAP:** cada pessoa troca o próprio nome de exibição em Configurações › Seu perfil (`GET /api/perfil`, `PATCH /api/perfil/nome`), com auditoria SEGURANCA `ALTERAR_PROPRIO_NOME`. Critérios: nome e sobrenome por extenso, de 5 a 100 caracteres, só letras (com acento), espaço, hífen e apóstrofo, sem abreviações (partículas como "de", "da" e "e" valem). O nome aparece no topo da tela e em todas as telas que mostram responsáveis. Login e senha continuam os da rede do hospital (AD), trocados pela TI.
+
+## Não lançado — Máscaras da descrição macroscópica
+
+- **Cards por amostra:** a descrição macroscópica deixa de ser uma caixa de texto. Cada amostra da solicitação vira um card (até três por linha, todos da mesma altura), já com o número do AGHU, o material e a máscara sugerida pelo material.
+- **Máscaras (HC5 RF015):** o texto que se repete fica pronto; só o que costuma mudar é digitado (quantidade de fragmentos, medidas, cor...). O texto concorda com a quantidade (1 fragmento irregular / 3 fragmentos irregulares) e a prévia aparece no pé do card. Lista provisória em `src/helpers/mascaras_macro.py` (biópsia, biópsia de próstata, pólipo, vesícula, peça cirúrgica e texto livre), até chegarem os exemplos do setor e o cadastro em Configurações.
+- **Idem:** basta uma amostra descrita para concluir; as demais saem como "idem" no laudo, como o setor faz.
+- Descrições antigas, digitadas numa caixa só, viram um card "Descrição geral" e continuam no laudo.
+
+## Não lançado — Não conformidade só antes das fases e demonstração mais cheia
+
+- **Não conformidade:** só pode ser registrada enquanto nenhuma fase gravou informação do exame. Depois disso, "Registrar ocorrência" pede só o motivo em texto (a pergunta "Não conformidade?" nem aparece) e a API recusa a não conformidade (409). Nova ação `pode_nao_conformidade` em `GET /api/solicitacoes/{id}/ocorrencias`.
+- **Demonstração:** 80 solicitações fictícias (eram 44). Todo exame já passado por uma fase tem o formulário dela preenchido, com textos que variam pelo material (`scripts/seed_textos.py`): macroscopias com cassetes por amostra, lâminas com colorações especiais, pré-laudos e diagnósticos, Congelação, IHQ (direta e pedida na Microscopia), revisão de lâmina, laudos aguardando liberação, liberados e arquivados, e ocorrências em texto. A Macroscopia já vem dividida entre residentes e técnico.
+
+## Não lançado — Macroscopia e Processamento Técnico conforme a reunião de 18/11
+
+- **Técnicos na macro:** o perfil Laboratório também edita e conclui a Macroscopia (o material é dividido entre residentes e técnicos). Ele entra na lista de responsáveis e no "Distribuir igualmente".
+- **Cassetes padronizados:** cada cassete pertence a uma amostra do AGHU e recebe a letra do sistema, em sequência na solicitação inteira e na ordem das amostras (se a amostra 1 usou A e B, a amostra 2 começa em C). Sai a subnumeração A1/B2. Rascunhos e macros antigos são convertidos na leitura e no próximo salvamento, sem migração.
+- **Por cassete:** descrição e fragmentos numa lista de 1 a 10 ou "vários" (mais de 10). A macro não trata de coloração.
+- **Laudo macro sem campo à parte:** sai a caixa "Laudo macroscópico". O laudo é a descrição macroscópica com a divisão das amostras em cassetes e os fragmentos, e é montado assim em Arquivados (`laudo_macroscopico` em `macroscopia_cassetes.py`). Macros antigas que tinham o texto digitado não o perdem. A tela lembra que o laudo vai inteiro na primeira amostra e as demais recebem "Idem".
+- **Processamento Técnico do HP:** os cassetes vêm da macro e o formulário já abre com uma lâmina HE por cassete. A coloração especial é decidida aqui: "Gerar nova lâmina" acrescenta outra com a coloração escolhida. Cada lâmina tem ID próprio (A-1, A-2...). Saem "Nº de blocos" e "Nº de lâminas" digitados; a conclusão exige lâmina em todo cassete. Citologia (CG/CCV) mantém os campos próprios.
+- **Colorações:** lista provisória em `src/helpers/coloracoes.py` (HE, Giemsa, Alcian blue, PAS, Tricrômico...), até a lista oficial com nome e código do setor.
+
+## Não lançado — Ocorrências e histórico
+
+- **Ocorrências e histórico:** nova seção na tela do exame (e no lugar de "Material e histórico" em Solicitações de exames), com as ocorrências da solicitação e o histórico de movimentações, que saiu do topo do exame.
+- **Devolução para correção:** o papel "Notificação de não conformidades" vira um registro com os 13 motivos do papel e "Outros", mais observação. Só na Recepção, depois de aberta no SAP e antes da retirada. A solicitação não se perde: fica em Não retirados com a etiqueta "Devolvida para correção", sem poder ser retirada, até a Recepção registrar o material corrigido. Rotas `POST /api/solicitacoes/{id}/ocorrencias/devolucao` e `.../{ocorrencia}/reapresentacao`.
+- **Cancelamento:** `POST /api/solicitacoes/{id}/ocorrencias/cancelamento`, pelo perfil da fase em que a solicitação está, com motivo. Depois da retirada é a única saída para corrigir: nenhuma fase encaminha mais para a Recepção (transições inativas na migração `20261209_ocorrencias`).
+- **Urgência:** marcar ou retirar continua com confirmação, mas a observação passou a ser opcional. A marcação aparece em Ocorrências, não no histórico.
+- **Encaminhamentos com motivo à vista:** o histórico mostra o motivo de cada encaminhamento e retorno, e a tela do exame mostra de onde ele veio e por quê enquanto não retorna.
+- **Solicitante:** unidade, especialidade e origem (Ambulatório, Internação, Paciente Externo, Cirurgia) copiadas do AGHU na abertura e mostradas no exame. O export do AGHU não traz o médico solicitante (pedido ao DBA).
+- **Painel:** "Devoluções aguardando correção", "Devoluções registradas" e a contagem por motivo (cada motivo marcado conta uma vez).
+- Sai a recusa antes do aceite na abertura (a devolução só existe depois de aberta). As rotas `/api/solicitacoes/aghu/{numero}/ocorrencias` foram removidas; os registros antigos continuam legíveis.
+
+## Não lançado — Menu enxuto, urgência corrigida e amostras à vista
+
+- **Menu:** uma entrada só, "Solicitações de exames", com Não retirados, Localizar exame, Retirados e Arquivados em abas na própria tela.
+- **Revisão e liberação deixa de ser uma tela:** nas filas de Microscopia, Congelação e Revisão de Lâmina, a etiqueta "Aguardando validação" marca o pré-laudo salvo à espera do patologista. Depois de concluída, a solicitação continua na fila da fase que a concluiu, com "Aguardando liberação" ou "Laudo liberado", até ser arquivada. Simular a liberação (demonstração) e arquivar passam para a tela do exame. `/revisoes` leva à Microscopia.
+- **Urgência sem origem "AGHU":** o AGHU não informa urgência. Só a Congelação abre urgente; as demais ficam urgentes por marcação no SAP, com justificativa. A migração `20261209_urgencia_sem_aghu` converte a antiga origem `AGHU` em marcação do SAP, mantendo a urgência (agora retirável com justificativa). O AGHU simulado deixou de trazer o campo `urgente`.
+- **Urgência na tela do exame:** etiqueta ao lado do nome, com o motivo logo abaixo e a ação de marcar ou retirar discreta, no lugar do bloco.
+- **Amostras com o número do AGHU** (`900020-1`, `900020-2`): logo abaixo do nome na tela do exame e uma por linha nas filas e nas listas de solicitações (`amostras` nas respostas de `/api/fases/{etapa}/fila` e `/api/solicitacoes`).
+- **Filas:** filtro de tipo de exame só no Processamento Técnico (nas demais filas passa um tipo só); sai a linha "Edita / Conclui"; colunas compactas para caber em monitores de 1366 px.
+- `Revisoes.vue` não é mais usada (pode ser apagada).
+
+## Não lançado — Identidade visual e nome
+
+- **Nome:** o sistema passa a se chamar **SAP — Sistema de Anatomia Patológica** (`src/version.py`, título da aba e README).
+- **Identidade visual:** paleta tirada da coloração das lâminas. Hematoxilina (azul-violeta escuro) para a marca, as ações e o progresso; DAB (marrom) só para o IHQ; vermelho só para urgência; neutros frios de fundo. Linhas finas no lugar de sombras e nenhuma caixa colorida sem significado.
+- **Tipografia:** IBM Plex Sans, empacotada com o frontend (`@fontsource-variable/ibm-plex-sans`, sem depender do Google Fonts na rede do hospital). Algarismos tabulares em códigos, prontuários e datas; `1`, `I`, `l`, `0` e `O` não se confundem.
+- **Marca:** uma lâmina de vidro inclinada (`MarcaSap.vue` e `favicon.svg`).
+- **Menu lateral claro**, grupos em caixa normal e item ativo marcado em tinta; o título da tela fica só com o nome da tela.
+- **Tela do exame:** trilha das fases com nós e linha em tinta até a fase atual e o IHQ em tracejado marrom; ficha do paciente com o nome em caixa normal.
+- **Filas e solicitações:** menos colunas (código e número AGHU juntos; paciente e prontuário juntos; datas juntas), selo único de urgência e barra vermelha na linha urgente no lugar do fundo rosado.
+- As famílias `gray`, `blue`, `red`, `green`, `emerald` e `amber` do Tailwind foram remapeadas em `src/index.css`: as telas que não foram redesenhadas herdam a paleta nova.
+
+## Não lançado — Tela do exame e IHQ em paralelo
+
+- **Tela do exame:** o "Abrir" das filas e da revisão leva a `/exames/{id}?fase=ETAPA` no lugar do pop-up. No topo, os dados do paciente e da solicitação, com a urgência destacada ao lado (fora dos formulários); abaixo, o histórico recolhível e a linha do tempo das fases.
+- **Linha do tempo por tipo de exame:** `GET /api/solicitacoes/{id}/linha-do-tempo` monta as fases pelo caminho cadastrado em `fluxo_transicoes` (HP: Macroscopia, Processamento Técnico, Microscopia; Congelação e Revisão de Lâmina: uma fase) e acrescenta as fases abertas fora dele, como a IHQ. Clicar numa fase mostra o formulário dela; a tela abre na fase da fila de origem e as demais ficam só para leitura.
+- **IHQ em paralelo:** pedida na Microscopia, a IHQ não tira a solicitação da Microscopia; ela aparece nas duas filas (e nas duas contagens do Início) até a IHQ ser concluída. Concluir a IHQ só fecha o formulário dela (`CONCLUSAO_IHQ` no histórico). A Microscopia pode concluir com IHQ em andamento, depois de uma confirmação na tela.
+- **Perfis da IHQ:** Residentes e Preceptoria preenchem e concluem (antes, Laboratório), até o setor definir a equipe.
+- Pendente: herança de campos entre as fases (o que cada fase mostra da anterior).
+
 ## Não lançado — Urgência e ordenação das filas
 
 - **Congelação sempre urgente:** na abertura, na API (409 ao tentar retirar) e no banco (triggers `solicitacoes_exame_congelacao_urgente_*`). A migração `20261202_urgencia` corrige Congelações antigas sem urgência.

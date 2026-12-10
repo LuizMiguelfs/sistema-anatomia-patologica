@@ -1,64 +1,84 @@
 <template>
   <div class="space-y-6">
     <!-- Perfil do usuário logado (todos os perfis) -->
-    <Card>
+    <Card v-if="authStore.user">
       <template #header>
-        <div class="flex items-center space-x-3">
-          <Cog6ToothIcon class="h-7 w-7 text-paper-text" />
-          <h1 class="text-2xl font-bold text-paper-text">Configurações</h1>
-        </div>
+        <h2 class="text-base font-semibold text-gray-900">Seu perfil</h2>
       </template>
-
-      <div v-if="authStore.user" class="p-5 bg-white border border-gray-200 rounded-xl shadow-sm space-y-3">
-        <div class="flex items-center space-x-2 text-paper-text font-bold text-lg border-b pb-2">
-          <UserCircleIcon class="h-6 w-6 text-gray-500" />
-          <span>Seu perfil</span>
+      <dl class="grid grid-cols-1 gap-x-8 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
+        <div class="min-w-0">
+          <dt class="text-gray-500">Login de rede</dt>
+          <dd class="mt-0.5 truncate font-medium text-gray-900">{{ authStore.user.username }}</dd>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-5 gap-4 text-sm pt-1">
-          <div>
-            <p class="text-xs font-semibold text-gray-400 uppercase">Login de rede</p>
-            <p class="font-bold text-gray-800">{{ authStore.user.username }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-gray-400 uppercase">Nome</p>
-            <p class="font-medium text-gray-800">{{ authStore.user.displayName?.[0] || authStore.user.username }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-gray-400 uppercase">E-mail</p>
-            <p class="font-medium text-gray-800">{{ authStore.user.email?.[0] || 'Não cadastrado' }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-gray-400 uppercase">Setor</p>
-            <p class="font-medium text-gray-800">{{ authStore.user.department?.[0] || '—' }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-gray-400 uppercase">Perfil no SAP</p>
-            <p class="font-medium text-gray-800">{{ rotuloPerfil(authStore.user.role) }}</p>
-          </div>
+        <div class="min-w-0">
+          <dt class="text-gray-500">Nome no SAP</dt>
+          <dd class="mt-0.5 flex min-w-0 flex-col items-start gap-1">
+            <span class="break-words text-gray-900">{{ meuNome }}</span>
+            <button type="button" class=" rounded text-sm font-medium text-gray-700 underline underline-offset-2 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper-text" @click="abrirTrocaNome">
+              Alterar
+            </button>
+          </dd>
         </div>
-      </div>
+        <div class="min-w-0">
+          <dt class="text-gray-500">E-mail</dt>
+          <dd class="mt-0.5 truncate text-gray-900" :title="authStore.user.email?.[0]">{{ authStore.user.email?.[0] || 'Não cadastrado' }}</dd>
+        </div>
+        <div class="min-w-0">
+          <dt class="text-gray-500">Setor</dt>
+          <dd class="mt-0.5 text-gray-900">{{ authStore.user.department?.[0] || '—' }}</dd>
+        </div>
+        <div class="min-w-0">
+          <dt class="text-gray-500">Perfil no SAP</dt>
+          <dd class="mt-0.5 text-gray-900">{{ rotuloPerfil(authStore.user.role) }}</dd>
+        </div>
+      </dl>
+      <p class="mt-4 text-sm text-gray-500">Login e senha são os da rede do hospital: para trocá-los, procure a TI.</p>
     </Card>
+
+    <Modal :show="mostrarTrocaNome" @close="mostrarTrocaNome = false">
+      <template #header>Alterar nome no SAP</template>
+      <form class="space-y-3" @submit.prevent="salvarNome">
+        <label for="novo-nome" class="block text-sm font-semibold text-gray-700 mb-1">Nome e sobrenome</label>
+        <input
+          id="novo-nome"
+          v-model="novoNome"
+          type="text"
+          :maxlength="NOME_MAX"
+          autocomplete="name"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-paper-text focus:outline-none text-sm"
+          :aria-invalid="!!problemaNome"
+          aria-describedby="criterios-nome"
+        >
+        <p v-if="tocouNome && problemaNome" class="text-sm text-red-700" role="alert">{{ problemaNome }}</p>
+        <p id="criterios-nome" class="text-sm text-gray-500">
+          É o nome que aparece como responsável e nos registros. Por extenso, de {{ NOME_MIN }} a {{ NOME_MAX }} caracteres, só letras.
+        </p>
+        <div class="flex justify-end gap-2 pt-2">
+          <Button variant="default" type="button" @click="mostrarTrocaNome = false">Cancelar</Button>
+          <Button variant="primary" type="submit" :loading="salvandoNome" :disabled="!!problemaNome || semMudanca">
+            Salvar nome
+          </Button>
+        </div>
+      </form>
+    </Modal>
 
     <!-- Gestão de usuários (somente Chefia; o backend também restringe) -->
     <Card v-if="authStore.isChefia">
       <template #header>
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div class="flex items-center space-x-3">
-            <UserGroupIcon class="h-6 w-6 text-paper-text" />
-            <div>
-              <h2 class="text-lg font-bold text-paper-text">Usuários do SAP</h2>
-              <p class="text-xs text-gray-500">Quem acessa o sistema e com qual perfil. Não há exclusão: o acesso é inativado.</p>
-            </div>
+          <div>
+            <h2 class="text-base font-semibold text-gray-900">Usuários do SAP</h2>
+            <p class="mt-0.5 text-sm text-gray-500">Quem acessa o sistema e com qual perfil. Não há exclusão: o acesso é inativado.</p>
           </div>
           <Button variant="primary" @click="abrirInclusao">
-            <span class="flex items-center gap-1"><UserPlusIcon class="h-5 w-5" /> Incluir usuário</span>
+            Incluir usuário
           </Button>
         </div>
       </template>
 
       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm text-gray-600">
-          <thead class="bg-gray-50 text-xs uppercase font-semibold text-gray-500 border-b">
+          <thead class="bg-gray-50 text-xs font-medium text-gray-500 border-b">
             <tr>
               <th class="py-3 px-4">Login de rede</th>
               <th class="py-3 px-4">Nome</th>
@@ -106,15 +126,12 @@
       </div>
 
       <!-- Perfis disponíveis (informativo) -->
-      <div class="mt-5 p-4 bg-gray-50 border border-gray-200 rounded-xl">
-        <div class="flex items-center space-x-2 text-paper-text font-bold text-sm border-b pb-2 mb-3">
-          <ShieldCheckIcon class="h-5 w-5 text-gray-600" />
-          <span>Perfis do SAP</span>
-        </div>
-        <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          <div v-for="p in PERFIS_SAP" :key="p.valor" class="p-3 bg-white border border-gray-200 rounded-lg">
-            <dt class="text-xs font-bold text-gray-800">{{ p.rotulo }}</dt>
-            <dd class="text-xs text-gray-500 pt-1 leading-relaxed">{{ p.descricao }}</dd>
+      <div class="mt-6 border-t border-gray-200 pt-5">
+        <h3 class="mb-3 text-sm font-semibold text-gray-900">Perfis do SAP</h3>
+        <dl class="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div v-for="p in PERFIS_SAP" :key="p.valor">
+            <dt class="text-sm font-medium text-gray-900">{{ p.rotulo }}</dt>
+            <dd class="pt-0.5 text-xs leading-relaxed text-gray-500">{{ p.descricao }}</dd>
           </div>
         </dl>
       </div>
@@ -123,12 +140,9 @@
     <!-- Trilha de auditoria (TI e Chefia). O backend faz a checagem de permissão. -->
     <Card v-if="podeVerAuditoria">
       <template #header>
-        <div class="flex items-center space-x-3">
-          <ClipboardDocumentListIcon class="h-6 w-6 text-paper-text" />
-          <div>
-            <h2 class="text-lg font-bold text-paper-text">Trilha de auditoria</h2>
-            <p class="text-xs text-gray-500">Registro imutável de quem fez o quê, quando e de onde. Somente leitura.</p>
-          </div>
+        <div>
+          <h2 class="text-base font-semibold text-gray-900">Trilha de auditoria</h2>
+          <p class="mt-0.5 text-sm text-gray-500">Registro imutável de quem fez o quê, quando e de onde. Somente leitura.</p>
         </div>
       </template>
       <TrilhaAuditoria />
@@ -242,6 +256,8 @@ import Card from '../components/Card.vue';
 import Modal from '../components/Modal.vue';
 import Button from '../components/Button.vue';
 import TrilhaAuditoria from '../components/TrilhaAuditoria.vue';
+import { nomeProprio } from '../services/nomes';
+import { NOME_MAX, NOME_MIN, alterarMeuNome, limparNome, problemaDoNome } from '../services/perfil';
 import { useAuthStore } from '../stores/auth';
 import type { SapRole } from '../stores/auth';
 import {
@@ -251,18 +267,39 @@ import {
 import type { UsuarioAD, UsuarioSap } from '../services/usuarios';
 import {
   CheckCircleIcon,
-  ClipboardDocumentListIcon,
-  Cog6ToothIcon,
   ExclamationTriangleIcon,
   MagnifyingGlassIcon,
-  ShieldCheckIcon,
-  UserCircleIcon,
-  UserGroupIcon,
-  UserPlusIcon,
 } from '@heroicons/vue/24/outline';
 
 const authStore = useAuthStore();
 const toast = useToast();
+
+const meuNome = computed(() => nomeProprio(authStore.user?.username, authStore.nomeExibicao) ?? '');
+const mostrarTrocaNome = ref(false);
+const novoNome = ref('');
+const salvandoNome = ref(false);
+const problemaNome = computed(() => problemaDoNome(novoNome.value));
+const tocouNome = computed(() => limparNome(novoNome.value) !== limparNome(meuNome.value));
+const semMudanca = computed(() => !tocouNome.value);
+
+function abrirTrocaNome() {
+  novoNome.value = meuNome.value;
+  mostrarTrocaNome.value = true;
+}
+
+async function salvarNome() {
+  if (problemaNome.value || semMudanca.value) return;
+  salvandoNome.value = true;
+  try {
+    await alterarMeuNome(novoNome.value);
+    mostrarTrocaNome.value = false;
+    toast.success('Nome alterado.');
+  } catch (erro) {
+    toast.error(mensagemDeErro(erro, 'Não foi possível alterar o nome.'));
+  } finally {
+    salvandoNome.value = false;
+  }
+}
 
 /** Trilha de auditoria: TI (grupo do AD) ou Chefia (perfil local). */
 const podeVerAuditoria = computed(() => authStore.isAdmin || authStore.isChefia);

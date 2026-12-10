@@ -22,7 +22,8 @@ from sqlalchemy.exc import IntegrityError
 
 from ..helpers.aghu_csv_helper import identificar_amostras
 from ..helpers.audit_helper import registrar_auditoria
-from ..helpers.formularios_fase import FASES_POR_ETAPA
+from ..helpers.formularios_fase import ETAPA_IHQ, FASES_POR_ETAPA
+from ..helpers.macroscopia_cassetes import letrar
 from ..helpers.matriz_permissoes import MARCAR_URGENCIA
 from ..providers.interfaces.aghu_solicitacao_provider_interface import AghuSolicitacaoProviderInterface
 from ..providers.interfaces.solicitacao_provider_interface import SolicitacaoProviderInterface
@@ -35,7 +36,6 @@ TIPOS_EXAME = {"HP", "CO", "CG", "CCV", "IHQ", "RL"}
 TIPOS_SEMPRE_URGENTES = {"CO"}
 #: Por que a solicitação é urgente (`urgencia_origem`).
 URGENCIA_TIPO_EXAME = "TIPO_EXAME"
-URGENCIA_AGHU = "AGHU"
 URGENCIA_MANUAL = "MANUAL"
 ETAPA_ARQUIVO = "ARQUIVO"
 STATUS_EM_ANDAMENTO = "EM_ANDAMENTO"
@@ -55,7 +55,7 @@ PERFIS_POR_ETAPA: Dict[str, set] = {
     "MACROSCOPIA": {PERFIL_RESIDENTE},
     "CONGELACAO": {PERFIL_RESIDENTE, PERFIL_PRECEPTORIA},
     "PROCESSAMENTO": {PERFIL_LABORATORIO},
-    "IHQ": {PERFIL_LABORATORIO},
+    "IHQ": {PERFIL_RESIDENTE, PERFIL_PRECEPTORIA},
     "REDE_EXTERNA": {PERFIL_LABORATORIO},
     "MICROSCOPIA": {PERFIL_RESIDENTE, PERFIL_PRECEPTORIA},
     "REVISAO": {PERFIL_RESIDENTE, PERFIL_PRECEPTORIA},
@@ -87,6 +87,12 @@ def _data_aghu(valor: Any) -> Optional[str]:
         return valor.isoformat()
     texto = str(valor).strip()
     return texto or None
+
+
+def _texto_aghu(valor: Any, limite: int) -> Optional[str]:
+    """Texto do AGHU sem espaços sobrando nem caracteres invisíveis; None se vier vazio."""
+    texto = " ".join(str(valor or "").replace("\u200b", "").split())
+    return texto[:limite] or None
 
 
 def _ja_aberta(existente: Dict[str, Any]) -> HTTPException:
@@ -148,7 +154,7 @@ async def _exigir_sem_pendencias(provider: SolicitacaoProviderInterface, solicit
     if await provider.contar_pendencias_abertas(solicitacao_id) > 0:
         raise HTTPException(
             status_code=409,
-            detail="A solicitação possui inconformidade em aberto. Resolva-a antes de prosseguir.",
+            detail="A solicitação está devolvida para correção. Registre o material reapresentado antes de prosseguir.",
         )
 
 
@@ -158,6 +164,14 @@ async def _esta_em_desvio(provider: SolicitacaoProviderInterface, solicitacao: D
     if ultima and ultima["tipo"] == "ENCAMINHAMENTO" and ultima["etapa_destino"] == solicitacao["etapa_atual"]:
         return ultima
     return None
+
+
+async def ihq_em_andamento(provider: SolicitacaoProviderInterface, solicitacao: Dict[str, Any]) -> bool:
+    """True se há IHQ pedida em paralelo (a solicitação segue em outra fase) e ainda não concluída."""
+    if solicitacao["etapa_atual"] == ETAPA_IHQ or solicitacao["status"] in STATUS_ENCERRADOS:
+        return False
+    registro = await provider.buscar_fase(solicitacao["id"], ETAPA_IHQ)
+    return bool(registro and registro["situacao"] != "CONCLUIDA")
 
 
 async def _gravar(
@@ -221,11 +235,10 @@ def _tipo_aghu(cabecalho: Dict[str, Any]) -> str:
 
 
 def _origem_urgencia_na_abertura(tipo: str, cabecalho: Dict[str, Any]) -> Optional[str]:
-    """Origem da urgência na abertura: Congelação (sempre), pedido urgente no AGHU, ou None (não urgente)."""
+    """Origem da urgência na abertura: só a Congelação abre urgente. O AGHU não informa urgência;
+    as demais solicitações só ficam urgentes por marcação no SAP, com justificativa."""
     if tipo in TIPOS_SEMPRE_URGENTES:
         return URGENCIA_TIPO_EXAME
-    if bool(cabecalho.get("urgente")):
-        return URGENCIA_AGHU
     return None
 
 
@@ -334,6 +347,10 @@ async def abrir_solicitacao(
                 "status": _status_derivado(etapa_inicial),
                 "urgente": urgente,
                 "urgencia_origem": origem_urgencia,
+                # Quem pediu: cópia do AGHU (o export não traz o médico solicitante).
+                "origem_aghu": _texto_aghu(cabecalho.get("origem"), 40),
+                "unidade_solicitante": _texto_aghu(cabecalho.get("unidade"), 120),
+                "especialidade_solicitante": _texto_aghu(cabecalho.get("especialidade"), 120),
                 "usuario": login,
                 "agora": agora,
             }
@@ -410,6 +427,9 @@ async def obter_solicitacao(solicitacao_id: int, usuario: Dict[str, Any], provid
     )
     if pendente:
         destinos = [destino for destino in destinos if destino == "RECEPCAO"]
+    ihq_aberta = await ihq_em_andamento(provider, solicitacao)
+    if ihq_aberta:
+        destinos = [destino for destino in destinos if destino != ETAPA_IHQ]
     # Concluir a etapa atual: na Recepção é marcar retirado; nas fases, o "Concluído" do formulário
     # (/api/fases). Não há outro caminho para avançar (RN-03, T4.2).
     if etapa == "RECEPCAO":
@@ -421,7 +441,7 @@ async def obter_solicitacao(solicitacao_id: int, usuario: Dict[str, Any], provid
     macro = await provider.buscar_fase(solicitacao_id, "MACROSCOPIA")
     urgencia = acoes_urgencia(solicitacao, usuario)
     return {
-        "cassetes": (macro["dados"].get("cassetes") or []) if macro else [],
+        "cassetes": (letrar(macro["dados"].get("cassetes"), amostras) or []) if macro else [],
         **solicitacao,
         "amostras": identificar_amostras(solicitacao, amostras),
         "acoes": {
@@ -430,6 +450,13 @@ async def obter_solicitacao(solicitacao_id: int, usuario: Dict[str, Any], provid
             "destinos_encaminhamento": destinos,
             **urgencia,
         },
+        "ihq_em_andamento": ihq_aberta,
+        # Encaminhada por outra fase e ainda sem retorno: de onde veio, por quê, quem e quando.
+        "encaminhamento": {
+            "etapa_origem": em_desvio["etapa_origem"], "motivo": em_desvio.get("motivo"),
+            "usuario": em_desvio.get("usuario"), "criado_em": em_desvio.get("criado_em"),
+        } if em_desvio else None,
+        "devolvida": pendente,
     }
 
 
@@ -457,6 +484,8 @@ async def encaminhar_solicitacao(
         )
     if destino != "RECEPCAO":
         await _exigir_sem_pendencias(provider, solicitacao_id)
+    if destino == ETAPA_IHQ:
+        return await _pedir_ihq(solicitacao, texto, usuario, ip, provider)
     status = _status_derivado(destino)
     agora = _agora()
     try:
@@ -476,6 +505,43 @@ async def encaminhar_solicitacao(
         await provider.rollback()
         # Padrão de log de erro: ação + tipo da exceção, sem dados da solicitação (RNF007).
         logger.error("Falha em %s: %s", "ENCAMINHAR_SOLICITACAO", erro.__class__.__name__)
+        raise
+    return await obter_solicitacao(solicitacao_id, usuario, provider)
+
+
+async def _pedir_ihq(
+    solicitacao: Dict[str, Any], motivo: str, usuario: Dict[str, Any], ip: Optional[str],
+    provider: SolicitacaoProviderInterface,
+) -> Dict[str, Any]:
+    """Pede IHQ sem tirar a solicitação da fase atual: ela passa a aparecer também na fila da IHQ.
+
+    Um novo pedido depois de uma IHQ concluída reabre o mesmo formulário (os marcadores
+    anteriores continuam visíveis para complementar).
+    """
+    solicitacao_id = solicitacao["id"]
+    if await ihq_em_andamento(provider, solicitacao):
+        raise HTTPException(status_code=409, detail="Já existe uma IHQ em andamento para esta solicitação.")
+    registro = await provider.buscar_fase(solicitacao_id, ETAPA_IHQ)
+    agora = _agora()
+    login = _login(usuario)
+    try:
+        await provider.salvar_fase({
+            "solicitacao_id": solicitacao_id, "etapa": ETAPA_IHQ, "dados": registro["dados"] if registro else {},
+            "situacao": "RASCUNHO", "usuario": login, "agora": agora, "concluido_por": None, "concluido_em": None,
+        })
+        await provider.inserir_movimentacao({
+            "solicitacao_id": solicitacao_id, "tipo": "PEDIDO_IHQ", "etapa_origem": solicitacao["etapa_atual"],
+            "etapa_destino": ETAPA_IHQ, "motivo": motivo, "usuario": login, "agora": agora,
+        })
+        await _gravar(
+            provider, usuario=usuario, ip=ip, acao="PEDIR_IHQ", solicitacao_id=solicitacao_id,
+            anteriores={"ihq": registro["situacao"] if registro else None},
+            novos={"ihq": "EM_ANDAMENTO", "motivo": motivo},
+        )
+        await provider.commit()
+    except Exception as erro:
+        await provider.rollback()
+        logger.error("Falha em %s: %s", "PEDIR_IHQ", erro.__class__.__name__)
         raise
     return await obter_solicitacao(solicitacao_id, usuario, provider)
 
@@ -632,7 +698,7 @@ def acoes_urgencia(solicitacao: Dict[str, Any], usuario: Dict[str, Any]) -> Dict
     urgente = bool(solicitacao.get("urgente"))
     return {
         "pode_marcar_urgencia": pode and not urgente,
-        # Só a urgência marcada no SAP sai no SAP: Congelação e pedido urgente do AGHU continuam.
+        # Só a urgência marcada no SAP pode ser retirada: a Congelação é sempre urgente.
         "pode_retirar_urgencia": pode and urgente and solicitacao.get("urgencia_origem") == URGENCIA_MANUAL,
     }
 
@@ -641,14 +707,17 @@ async def alterar_urgencia(
     solicitacao_id: int, urgente: bool, motivo: Optional[str], usuario: Dict[str, Any],
     ip: Optional[str], provider: SolicitacaoProviderInterface,
 ) -> Dict[str, Any]:
-    """Marca ou retira manualmente a urgência, com justificativa obrigatória e auditoria.
+    """Marca ou retira manualmente a urgência, com observação opcional e auditoria.
 
     * Só os perfis da matriz (`MARCAR_URGENCIA`) e só com a solicitação ainda em andamento.
-    * Congelação é sempre urgente; a urgência que veio do pedido no AGHU também não é retirada no SAP.
+    * Congelação é sempre urgente e não tem a urgência retirada.
     * Grava o estado anterior e o novo em `audit_logs` (NEGOCIO_CLINICO) na mesma transação.
     """
     _exigir_perfil(usuario, set(MARCAR_URGENCIA), "alterar a urgência da solicitação")
-    texto = _motivo_obrigatorio(motivo)
+    # A observação é opcional: a tela pede só a confirmação.
+    texto = (motivo or "").strip() or None
+    if texto and len(texto) > 500:
+        raise HTTPException(status_code=422, detail="A observação passa de 500 caracteres.")
     solicitacao = await _solicitacao_ou_404(provider, solicitacao_id)
     if solicitacao["status"] in STATUS_SEM_URGENCIA:
         raise HTTPException(status_code=409, detail="Solicitação encerrada ou com laudo liberado: a urgência não pode mais ser alterada.")
@@ -661,7 +730,7 @@ async def alterar_urgencia(
         if solicitacao["tipo_exame"] in TIPOS_SEMPRE_URGENTES:
             raise HTTPException(status_code=409, detail="Congelação é sempre urgente: a urgência não pode ser retirada.")
         if origem != URGENCIA_MANUAL:
-            raise HTTPException(status_code=409, detail="A urgência veio do pedido no AGHU e não pode ser retirada no SAP.")
+            raise HTTPException(status_code=409, detail="Esta urgência não foi marcada no SAP e não pode ser retirada aqui.")
 
     agora = _agora()
     nova_origem = URGENCIA_MANUAL if urgente else None

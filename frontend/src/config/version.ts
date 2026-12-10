@@ -7,8 +7,8 @@ import { ref } from 'vue';
 import api from '../services/api';
 
 export const APP_VERSION = ref('1.2.0');
-export const APP_NAME = ref('SAP — Gestão Digital da Anatomia Patológica');
-export const SYSTEM_TITLE = ref('Gestão Digital da Anatomia Patológica');
+export const APP_NAME = ref('SAP — Sistema de Anatomia Patológica');
+export const SYSTEM_TITLE = ref('Sistema de Anatomia Patológica');
 export const HOSPITAL_NAME = ref('Hospital das Clínicas da UFPE (HC-UFPE / EBSERH)');
 export const DEPARTMENT_NAME = ref('Setor de Tecnologia da Informação e Saúde Digital — SETISD');
 

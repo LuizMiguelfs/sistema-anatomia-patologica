@@ -11,6 +11,7 @@ from fastapi import HTTPException
 
 from ..auth.auth import ENV, MockAuthProvider, auth_handler
 from ..providers.interfaces.solicitacao_provider_interface import SolicitacaoProviderInterface
+from ..helpers.macroscopia_cassetes import laudo_macroscopico
 from .solicitacao_controller import (
     PERFIL_PRECEPTORIA, STATUS_ARQUIVADO, _agora, _exigir_perfil,
     _exigir_sem_pendencias, _gravar, _login, _solicitacao_ou_404,
@@ -28,8 +29,9 @@ def _demo_habilitada() -> bool:
     )
 
 
+#: Campo que é o laudo de cada fase. A Macroscopia não tem campo próprio: o laudo é a descrição
+#: com a divisão em cassetes (``laudo_macroscopico``).
 CAMPOS_LAUDO = {
-    "MACROSCOPIA": ("laudo_macroscopico",),
     "CONGELACAO": ("resultado",),
     "MICROSCOPIA": ("diagnostico",),
     "REVISAO": ("diagnostico",),
@@ -53,12 +55,13 @@ async def consultar_laudos(solicitacao_id: int, provider: SolicitacaoProviderInt
     registros = await provider.listar_laudos_fases(solicitacao_id)
     documentos: List[Dict[str, Any]] = []
     if liberacao:
+        amostras = await provider.listar_amostras(solicitacao_id)
         for registro in registros:
             etapa = registro["etapa"]
-            campos = CAMPOS_LAUDO.get(etapa, ())
             dados = registro["dados"]
-            for campo in campos:
-                valor = dados.get(campo)
+            valores = ({"laudo_macroscopico": laudo_macroscopico(dados, amostras)} if etapa == "MACROSCOPIA"
+                       else {campo: dados.get(campo) for campo in CAMPOS_LAUDO.get(etapa, ())})
+            for campo, valor in valores.items():
                 if isinstance(valor, str) and valor.strip():
                     documentos.append({
                         "fase": etapa, "tipo": campo, "conteudo": valor,

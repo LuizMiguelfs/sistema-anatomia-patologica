@@ -34,6 +34,9 @@
 - **Protocolo físico:** comprovante assinado de recebimento da amostra; continua existindo a pedido do setor.
 - **Etiqueta:** identificação impressa com o identificador interno, colada em cada peça.
 - **Inconformidade / Rejeição:** divergência, falta de informação ou condicionamento inadequado da amostra; registrada com motivo, situação e resolução.
+- **Devolução para correção:** registro do papel "Notificação de não conformidades". Só na Recepção, depois de aberta no SAP e antes da retirada, com um ou mais motivos padronizados (`src/helpers/ocorrencias.py`). A solicitação não se perde: fica na Recepção, sem retirada, até o material voltar corrigido (**reapresentação**). Conta nas métricas de devolução do Início.
+- **Cancelamento:** encerra a solicitação (status `CANCELADA`). Depois da retirada é a única saída para corrigir algo: o perfil da fase em que a solicitação está cancela, com motivo, e o setor de origem abre outra no AGHU. Nenhuma fase devolve o exame à Recepção.
+- **Ocorrências e histórico:** seção da tela do exame. Ocorrências = devoluções, reapresentações, cancelamento e marcações de urgência; histórico = movimentações (abertura, retirada, fases, encaminhamentos com o motivo).
 - **Procedimento faturável:** procedimento do fluxo com impacto no faturamento, registrado de forma estruturada.
 
 ### Etapas e materiais
@@ -43,7 +46,7 @@
 - **Fase analítica:** análise das lâminas e diagnóstico. No menu do SAP: Microscopia e Revisão de Lâmina.
 - **Fila da fase:** lista das solicitações que estão naquela fase agora, com as urgentes no topo e, dentro de cada prioridade, da data da solicitação mais antiga para a mais recente. As concluídas ficam mais 6 dias na lista para edição.
 - **Data da solicitação:** data do pedido no AGHU; quando o AGHU não informa, vale a abertura no SAP. É o critério de ordem dentro de cada prioridade nas filas.
-- **Urgente:** solicitação que passa à frente nas filas. Toda Congelação é urgente; o pedido pode vir urgente do AGHU; Recepção e Preceptoria podem marcar à mão, com justificativa auditada (e só essa marcação manual pode ser retirada).
+- **Urgente:** solicitação que passa à frente nas filas. Toda Congelação é urgente; as demais só ficam urgentes quando a Recepção ou a Preceptoria marcam no SAP, com justificativa auditada (e só essa marcação pode ser retirada). O AGHU não informa urgência.
 - **Alerta de urgência:** aviso no topo de Não retirados e de cada fila de fase com quantas urgentes aguardam e a data da solicitação mais antiga entre elas.
 - **Salvar / Concluído:** os dois botões do formulário de cada fase. Salvar guarda um **rascunho** sem exigir os campos obrigatórios; Concluído exige os obrigatórios, pede confirmação e envia a solicitação para a próxima fase.
 - **Macroscopia:** descrição a olho nu da peça e geração dos cassetes; termina com o laudo macroscópico.

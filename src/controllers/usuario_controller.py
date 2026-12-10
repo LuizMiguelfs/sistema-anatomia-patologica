@@ -7,9 +7,12 @@ Regras (decididas com o grupo):
 * O login precisa existir e estar ativo no AD; o nome vem do AD, não do formulário.
 * Não existe exclusão: inativar mantém o registro (SPEC.md, sem exclusão física).
 * Toda alteração grava auditoria SEGURANCA na mesma transação (RN-04).
+* Cada pessoa troca o próprio nome de exibição no SAP (``alterar_proprio_nome``). Login e senha são
+  os da rede do hospital (AD): trocados pela TI, nunca pelo SAP.
 """
 
 import logging
+import re
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
@@ -93,6 +96,61 @@ async def _gravar(
 async def listar_usuarios(provider: UsuarioProviderInterface) -> List[Dict[str, Any]]:
     """Lista os usuários autorizados (ativos e inativos)."""
     return await provider.listar()
+
+
+NOME_MIN, NOME_MAX = 5, 100
+#: Partículas que podem ser curtas (de, da, do, dos, das, e).
+_PARTICULAS = {"de", "da", "do", "dos", "das", "e", "d'"}
+
+
+def validar_nome(bruto: Any) -> str:
+    """Nome de exibição limpo, ou 422 com o critério que faltou.
+
+    Critérios: de 5 a 100 caracteres; nome e sobrenome (pelo menos duas palavras); só letras
+    (acentuadas também), espaço, hífen e apóstrofo; cada palavra com 2 letras ou mais, exceto as
+    partículas (de, da, do, dos, das, e). Espaços repetidos são juntados.
+    """
+    nome = re.sub(r"\s+", " ", str(bruto or "")).strip()
+    if not NOME_MIN <= len(nome) <= NOME_MAX:
+        raise HTTPException(status_code=422, detail=f"O nome deve ter de {NOME_MIN} a {NOME_MAX} caracteres.")
+    if any(not (ch.isalpha() or ch in " -'") for ch in nome):
+        raise HTTPException(status_code=422, detail="Use só letras, espaço, hífen e apóstrofo no nome.")
+    palavras = nome.split(" ")
+    if len(palavras) < 2:
+        raise HTTPException(status_code=422, detail="Informe nome e sobrenome.")
+    curtas = [p for p in palavras if len(p.strip("-'")) < 2 and p.lower() not in _PARTICULAS]
+    if curtas or any(not p.strip("-'") for p in palavras):
+        raise HTTPException(status_code=422, detail="Escreva o nome por extenso, sem abreviações (ex.: \"Ana Lima\", não \"Ana L.\").")
+    return nome
+
+
+async def meu_perfil(provider: UsuarioProviderInterface, usuario: Dict[str, Any]) -> Dict[str, Any]:
+    """Login, nome de exibição e perfil do usuário logado."""
+    username = normalize_username(str(usuario.get("username") or usuario.get("sub") or ""))
+    atual = await _usuario_ou_404(provider, username)
+    return {"login": username, "nome": (atual.get("nome") or "").strip() or None, "perfil": atual["perfil"]}
+
+
+async def alterar_proprio_nome(provider: UsuarioProviderInterface, usuario: Dict[str, Any], nome: Any,
+                               ip: Optional[str]) -> Dict[str, Any]:
+    """A pessoa troca o próprio nome de exibição (critérios em ``validar_nome``), com auditoria."""
+    username = normalize_username(str(usuario.get("username") or usuario.get("sub") or ""))
+    atual = await _usuario_ou_404(provider, username)
+    novo = validar_nome(nome)
+    if novo == (atual.get("nome") or "").strip():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Esse já é o seu nome no SAP.")
+    agora = datetime.now(timezone.utc)
+    await _gravar(provider, "ALTERAR_PROPRIO_NOME", lambda: provider.atualizar_nome(username, novo, agora),
+                  username, username, {"nome": atual.get("nome")}, {"nome": novo}, ip)
+    return await meu_perfil(provider, usuario)
+
+
+async def nomes_de_exibicao(provider: UsuarioProviderInterface) -> Dict[str, str]:
+    """Login -> nome de cada usuário (ativos e inativos), para as telas mostrarem quem fez o quê pelo nome.
+
+    Sem nome cadastrado, fica o próprio login.
+    """
+    return {u["username"]: (str(u.get("nome") or "").strip() or u["username"]) for u in await provider.listar()}
 
 
 async def incluir_usuario(

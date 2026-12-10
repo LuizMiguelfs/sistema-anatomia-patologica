@@ -80,12 +80,32 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
         """Executa um template de escrita (sem commit)."""
         await self.session.execute(text(get_sql_query(sql_file)), params)
 
-    async def atribuir_responsavel(self, solicitacao_id: int, login: str, anterior: Optional[str], etapa: str, perfil: str) -> bool:
-        """Confirma etapa, atribuição anterior e elegibilidade na mesma escrita."""
+    async def atribuir_responsavel(self, solicitacao_id: int, login: str, anterior: Optional[str], etapa: str,
+                                   perfis: List[str]) -> bool:
+        """Confirma etapa, atribuição anterior e elegibilidade (perfil que edita a fase) na mesma escrita."""
         result = await self.session.execute(text(get_sql_query("solicitacao/atribuir_responsavel.sql")), {
-            "solicitacao_id": solicitacao_id, "login": login, "anterior": anterior, "etapa": etapa, "perfil": perfil,
+            "solicitacao_id": solicitacao_id, "login": login, "anterior": anterior, "etapa": etapa,
+            "perfis": json.dumps(perfis),
         })
         return result.rowcount == 1
+
+    async def pendentes_para_distribuir(self, etapa: str) -> List[Dict[str, Any]]:
+        """Executa `solicitacao/pendentes_para_distribuir.sql`."""
+        result = await self.session.execute(text(get_sql_query("solicitacao/pendentes_para_distribuir.sql")),
+                                            {"etapa": etapa})
+        return [dict(r) for r in result.mappings().all()]
+
+    async def tem_fase_registrada(self, solicitacao_id: int) -> bool:
+        """Executa `solicitacao/tem_fase_registrada.sql`."""
+        result = await self.session.execute(text(get_sql_query("solicitacao/tem_fase_registrada.sql")),
+                                            {"solicitacao_id": solicitacao_id})
+        return bool(result.scalar())
+
+    async def profissionais_ativos(self, perfis: List[str]) -> List[Dict[str, Any]]:
+        """Executa `solicitacao/profissionais_ativos.sql`."""
+        result = await self.session.execute(text(get_sql_query("solicitacao/profissionais_ativos.sql")),
+                                            {"perfis": json.dumps(perfis)})
+        return [dict(r) for r in result.mappings().all()]
 
     async def alterar_urgencia(self, solicitacao_id: int, dados: Dict[str, Any]) -> bool:
         """Executa `solicitacao/alterar_urgencia.sql`; False se outra estação mudou a urgência antes."""
@@ -257,7 +277,7 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
         """Executa `solicitacao/listar_fila_fase.sql`."""
         return await self._all("solicitacao/listar_fila_fase.sql", {
             **self._filtros_busca(filtros), "etapa": etapa, "concluidas_desde": concluidas_desde,
-            "limite": limite, "deslocamento": deslocamento,
+            "campos_pre_laudo": json.dumps(CAMPO_PRE_LAUDO), "limite": limite, "deslocamento": deslocamento,
         })
 
     async def contar_fila(self, etapa: str, filtros: Dict[str, Any], concluidas_desde: str) -> int:
@@ -348,6 +368,19 @@ class SolicitacaoSqliteProvider(SolicitacaoProviderInterface):
     async def decidir_ocorrencia(self, dados: Dict[str, Any]) -> None:
         """Atualiza a situação da ocorrência."""
         await self._exec("solicitacao/decidir_ocorrencia.sql", dados)
+
+    async def ocorrencias_da_solicitacao(self, solicitacao_id: int) -> List[Dict[str, Any]]:
+        """Executa `solicitacao/ocorrencias_da_solicitacao.sql`."""
+        return await self._all("solicitacao/ocorrencias_da_solicitacao.sql", {"solicitacao_id": solicitacao_id})
+
+    async def resolver_ocorrencia(self, dados: Dict[str, Any]) -> bool:
+        """Executa `solicitacao/resolver_ocorrencia.sql`; False se a devolução já estava encerrada."""
+        result = await self.session.execute(text(get_sql_query("solicitacao/resolver_ocorrencia.sql")), dados)
+        return result.rowcount == 1
+
+    async def urgencias_da_solicitacao(self, solicitacao_id: int) -> List[Dict[str, Any]]:
+        """Executa `solicitacao/urgencias_da_solicitacao.sql` (marcações de urgência na auditoria)."""
+        return await self._all("solicitacao/urgencias_da_solicitacao.sql", {"recurso": f"solicitacao:{solicitacao_id}"})
 
     async def vincular_ocorrencias(self, numero: str, solicitacao_id: int) -> None:
         """Vincula ao exame o histórico da triagem anterior."""

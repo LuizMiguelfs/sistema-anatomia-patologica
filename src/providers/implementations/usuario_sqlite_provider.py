@@ -89,6 +89,13 @@ class UsuarioSqliteProvider(UsuarioProviderInterface):
             {"username": username, "role": perfil, "active": 1 if ativo else 0, "agora": _data_sqlite(agora)},
         )
 
+    async def atualizar_nome(self, username: str, nome: str, agora: datetime) -> None:
+        """Executa `usuarios/atualizar_nome.sql` (sem commit)."""
+        await self.session.execute(
+            text(get_sql_query("usuarios/atualizar_nome.sql")),
+            {"username": username, "nome": nome, "agora": _data_sqlite(agora)},
+        )
+
     async def commit(self) -> None:
         """Confirma a transação da sessão."""
         await self.session.commit()
