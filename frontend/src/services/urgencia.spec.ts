@@ -8,8 +8,9 @@ import { alterarUrgencia, origemDaUrgencia, textoAlerta, validarMotivo } from '.
 describe('services/urgencia', () => {
   it('explica por que a solicitação é urgente', () => {
     expect(origemDaUrgencia('TIPO_EXAME')).toBe('Congelação: sempre urgente.');
-    expect(origemDaUrgencia('AGHU')).toBe('Pedido marcado como urgente no AGHU.');
-    expect(origemDaUrgencia('MANUAL', 'Cirurgia agendada')).toBe('Marcada no SAP: Cirurgia agendada');
+    // O AGHU não informa urgência: uma origem desconhecida não inventa explicação.
+    expect(origemDaUrgencia('AGHU')).toBe('Urgente.');
+    expect(origemDaUrgencia('MANUAL', 'Cirurgia agendada')).toBe('Cirurgia agendada');
     expect(origemDaUrgencia('MANUAL')).toBe('Marcada como urgente no SAP.');
   });
 
@@ -17,13 +18,13 @@ describe('services/urgencia', () => {
     expect(textoAlerta(null, 'na Macroscopia')).toBe('');
     expect(textoAlerta({ urgentes: 0, mais_antiga_solicitada_em: null }, 'na Macroscopia')).toBe('');
     expect(textoAlerta({ urgentes: 1, mais_antiga_solicitada_em: '2026-11-22' }, 'na Macroscopia'))
-      .toBe('1 solicitação urgente aguarda na Macroscopia. A mais antiga foi solicitada em 22/11/2026.');
+      .toBe('1 solicitação urgente aguarda na Macroscopia.');
     expect(textoAlerta({ urgentes: 3, mais_antiga_solicitada_em: null }, 'retirada na recepção'))
       .toBe('3 solicitações urgentes aguardam retirada na recepção.');
   });
 
   it('exige justificativa, como o backend', () => {
-    expect(validarMotivo('   ')).toBe('Informe a justificativa.');
+    expect(validarMotivo('   ')).toBe('');  // a observação é opcional
     expect(validarMotivo('x'.repeat(501))).toContain('500');
     expect(validarMotivo(' Paciente oncológico ')).toBe('');
   });

@@ -5,6 +5,9 @@ SELECT COUNT(*) AS urgentes,
   FROM solicitacoes_exame
  WHERE ativo = 1
    AND urgente = 1
-   AND etapa_atual = :etapa
+   AND (etapa_atual = :etapa
+        OR (:etapa = 'IHQ' AND EXISTS (
+            SELECT 1 FROM solicitacao_fases f
+             WHERE f.solicitacao_id = solicitacoes_exame.id AND f.etapa = 'IHQ' AND f.situacao <> 'CONCLUIDA')))
    AND status NOT IN ('ARQUIVADO', 'CANCELADA', 'DEVOLVIDA')
    AND (:etapa <> 'RECEPCAO' OR retirado_em IS NULL);
