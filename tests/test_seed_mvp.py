@@ -13,7 +13,6 @@ from alembic import command
 from alembic.config import Config
 
 from scripts import seed_mvp
-from src.helpers.macroscopia_cassetes import amostras_com_codigo
 
 
 def test_carga_de_demonstracao_completa_e_espalha_por_todas_as_filas(tmp_path, monkeypatch):
@@ -48,21 +47,29 @@ def test_carga_de_demonstracao_completa_e_espalha_por_todas_as_filas(tmp_path, m
     # Cada fila do MVP fica com pelo menos uma solicitação para a demonstração.
     assert {"RECEPCAO", "MACROSCOPIA", "PROCESSAMENTO", "MICROSCOPIA", "IHQ", "CONGELACAO", "REVISAO"} <= etapas
     # Alerta de urgência demonstrável: Congelações sempre urgentes e duas marcações manuais auditadas.
-    assert {o for _, o in urgencias} >= {"TIPO_EXAME", "AGHU", "MANUAL"}
+    assert {o for _, o in urgencias} == {"TIPO_EXAME", "MANUAL"}  # o AGHU não informa urgência
     assert sorted(e for e, _ in manuais) == ["MICROSCOPIA", "RECEPCAO"]
     assert all("DEMONSTRAÇÃO (fictício)" in json.loads(n)["motivo"] for _, n in manuais)
-    # Macroscopia concluída com um cassete para cada amostra (A1, B1...), como o formulário exige.
+    # Macroscopia concluída com ao menos um cassete por amostra, com letras A, B, C... na solicitação.
     assert macros
     for sid, dados in macros:
-        identificacoes = {c["identificacao"] for c in json.loads(dados)["cassetes"]}
-        assert identificacoes == {f"{a['codigo']}1" for a in amostras_com_codigo(amostras[sid])}
+        cassetes = json.loads(dados)["cassetes"]
+        assert [c["identificacao"] for c in cassetes] == [chr(65 + i) for i in range(len(cassetes))]
+        assert {c["amostra_aghu"] for c in cassetes} == {str(a["amostra_aghu"]) for a in amostras[sid]}
 
 
-def test_carga_recusa_banco_que_ja_tem_solicitacoes(tmp_path, monkeypatch):
+def test_banco_ja_carregado_so_ganha_os_usuarios_que_faltam(tmp_path, monkeypatch, capsys):
+    """Rodar de novo não duplica os exames, mas cria os usuários de demonstração novos."""
     db = tmp_path / "demo.db"
     dsn = f"sqlite+aiosqlite:///{db}"
     monkeypatch.setenv("SQLITE_DSN", dsn)
     command.upgrade(Config("alembic.ini"), "head")
     asyncio.run(seed_mvp._carga(dsn))
-    with pytest.raises(SystemExit, match="já tem solicitações"):
-        asyncio.run(seed_mvp._carga(dsn))
+    with sqlite3.connect(db) as conn:
+        total = conn.execute("SELECT COUNT(*) FROM solicitacoes_exame").fetchone()[0]
+        conn.execute("DELETE FROM authorized_users WHERE username = 'demo.residente2'")
+    asyncio.run(seed_mvp._carga(dsn))
+    assert "já tem solicitações" in capsys.readouterr().out
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM solicitacoes_exame").fetchone()[0] == total
+        assert conn.execute("SELECT active FROM authorized_users WHERE username = 'demo.residente2'").fetchone() == (1,)

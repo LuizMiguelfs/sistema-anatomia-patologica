@@ -5,7 +5,6 @@
   "paciente_nome": "JOÃO VICTOR AMARAL",
   "prontuario_aghu": "10230258",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-20",
   "data_recebimento": "2026-11-21T08:00:00",
   "amostras": [
@@ -13,7 +12,10 @@
     "amostra_aghu": 1,
     "descricao": "Peça de colecistectomia"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "GASTROENTEROLOGIA (AMBULATÓRIO)",
+  "especialidade": "GASTROENTEROLOGIA"
  },
  {
   "solicitacao_aghu": 900001,
@@ -21,7 +23,6 @@
   "paciente_nome": "ANA BEATRIZ LACERDA",
   "prontuario_aghu": "10117739",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-21",
   "data_recebimento": "2026-11-22T09:00:00",
   "amostras": [
@@ -29,7 +30,10 @@
     "amostra_aghu": 1,
     "descricao": "Peça de histerectomia"
    }
-  ]
+  ],
+  "origem": "Cirurgia",
+  "unidade": "BLOCO CIRÚRGICO",
+  "especialidade": "CIRURGIA GERAL"
  },
  {
   "solicitacao_aghu": 900026,
@@ -37,7 +41,6 @@
   "paciente_nome": "ZECA ALBUQUERQUE MELO",
   "prontuario_aghu": "10377417",
   "tipo_exame": "CO",
-  "urgente": true,
   "data_solicitacao": "2026-11-22",
   "data_recebimento": "2026-11-23T10:00:00",
   "amostras": [
@@ -45,7 +48,10 @@
     "amostra_aghu": 1,
     "descricao": "Fragmento de nódulo pulmonar (peroperatório)"
    }
-  ]
+  ],
+  "origem": "Cirurgia",
+  "unidade": "BLOCO CIRÚRGICO",
+  "especialidade": "CIRURGIA TORÁCICA"
  },
  {
   "solicitacao_aghu": 900034,
@@ -53,7 +59,6 @@
   "paciente_nome": "DANIEL FREITAS LOBO",
   "prontuario_aghu": "10606397",
   "tipo_exame": "CCV",
-  "urgente": false,
   "data_solicitacao": "2026-11-23",
   "data_recebimento": "2026-11-24T11:00:00",
   "amostras": [
@@ -61,7 +66,10 @@
     "amostra_aghu": 1,
     "descricao": "Esfregaço cérvico-vaginal"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)",
+  "especialidade": "GINECOLOGIA"
  },
  {
   "solicitacao_aghu": 900023,
@@ -69,14 +77,16 @@
   "paciente_nome": "WANESSA LEITE CARVALHO",
   "prontuario_aghu": "10801581",
   "tipo_exame": "CO",
-  "urgente": true,
   "data_solicitacao": "2026-11-24",
   "amostras": [
    {
     "amostra_aghu": 1,
     "descricao": "Fragmento de nódulo pulmonar (peroperatório)"
    }
-  ]
+  ],
+  "origem": "Cirurgia",
+  "unidade": "BLOCO CIRÚRGICO",
+  "especialidade": "CIRURGIA ONCOLOGICA"
  },
  {
   "solicitacao_aghu": 900017,
@@ -84,7 +94,6 @@
   "paciente_nome": "QUITÉRIA ALVES BEZERRA",
   "prontuario_aghu": "10618889",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-25",
   "data_recebimento": "2026-11-26T13:00:00",
   "amostras": [
@@ -96,7 +105,10 @@
     "amostra_aghu": 2,
     "descricao": "Biópsia de próstata - lobo esquerdo"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "DERMATOLOGIA (AMBULATÓRIO)",
+  "especialidade": "DERMATOLOGIA"
  },
  {
   "solicitacao_aghu": 900006,
@@ -104,7 +116,6 @@
   "paciente_nome": "FÁBIO NUNES ARRAES",
   "prontuario_aghu": "10777646",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-20",
   "data_recebimento": "2026-11-21T14:00:00",
   "amostras": [
@@ -112,7 +123,10 @@
     "amostra_aghu": 1,
     "descricao": "Peça de histerectomia"
    }
-  ]
+  ],
+  "origem": "Internação",
+  "unidade": "9º SUL",
+  "especialidade": "CIRURGIA ONCOLOGICA"
  },
  {
   "solicitacao_aghu": 900014,
@@ -120,7 +134,6 @@
   "paciente_nome": "NICOLAS BARROS FEITOSA",
   "prontuario_aghu": "10682453",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-21",
   "data_recebimento": "2026-11-22T15:00:00",
   "amostras": [
@@ -128,7 +141,10 @@
     "amostra_aghu": 1,
     "descricao": "Biópsia endoscópica de esôfago"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "ONCOLOGIA (AMBULATÓRIO)",
+  "especialidade": "ONCOLOGIA - MASTOLOGIA"
  },
  {
   "solicitacao_aghu": 900004,
@@ -136,7 +152,6 @@
   "paciente_nome": "DANIEL FREITAS LOBO",
   "prontuario_aghu": "10147316",
   "tipo_exame": "HP",
-  "urgente": true,
   "data_solicitacao": "2026-11-22",
   "data_recebimento": "2026-11-23T08:00:00",
   "amostras": [
@@ -144,7 +159,10 @@
     "amostra_aghu": 1,
     "descricao": "Peça de apendicectomia"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "GASTROENTEROLOGIA (AMBULATÓRIO)",
+  "especialidade": "GASTROENTEROLOGIA"
  },
  {
   "solicitacao_aghu": 900012,
@@ -152,14 +170,16 @@
   "paciente_nome": "LUCAS RIBEIRO TAVARES",
   "prontuario_aghu": "10028824",
   "tipo_exame": "HP",
-  "urgente": true,
   "data_solicitacao": "2026-11-23",
   "amostras": [
    {
     "amostra_aghu": 1,
     "descricao": "Pólipo de cólon"
    }
-  ]
+  ],
+  "origem": "Cirurgia",
+  "unidade": "BLOCO CIRÚRGICO",
+  "especialidade": "CIRURGIA GERAL"
  },
  {
   "solicitacao_aghu": 900043,
@@ -167,7 +187,6 @@
   "paciente_nome": "MARIANA GUSMÃO NEVES",
   "prontuario_aghu": "10373528",
   "tipo_exame": "RL",
-  "urgente": false,
   "data_solicitacao": "2026-11-24",
   "data_recebimento": "2026-11-25T10:00:00",
   "amostras": [
@@ -175,7 +194,10 @@
     "amostra_aghu": 1,
     "descricao": "Lâminas externas - revisão (5 lâminas)"
    }
-  ]
+  ],
+  "origem": "Paciente Externo",
+  "unidade": "UAP: HISTOPATOLÓGICO",
+  "especialidade": ""
  },
  {
   "solicitacao_aghu": 900022,
@@ -183,7 +205,6 @@
   "paciente_nome": "VITOR HUGO PRADO",
   "prontuario_aghu": "10164032",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-25",
   "data_recebimento": "2026-11-26T11:00:00",
   "amostras": [
@@ -191,7 +212,10 @@
     "amostra_aghu": 1,
     "descricao": "Biópsia de pele - dorso"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "DERMATOLOGIA (AMBULATÓRIO)",
+  "especialidade": "DERMATOLOGIA"
  },
  {
   "solicitacao_aghu": 900031,
@@ -199,7 +223,6 @@
   "paciente_nome": "ANA BEATRIZ LACERDA",
   "prontuario_aghu": "10397922",
   "tipo_exame": "CG",
-  "urgente": false,
   "data_solicitacao": "2026-11-20",
   "data_recebimento": "2026-11-21T12:00:00",
   "amostras": [
@@ -207,7 +230,10 @@
     "amostra_aghu": 1,
     "descricao": "Líquido pleural"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "ENDOCRINOLOGIA (AMBULATÓRIO)",
+  "especialidade": "ENDOCRINOLOGIA"
  },
  {
   "solicitacao_aghu": 900020,
@@ -215,7 +241,6 @@
   "paciente_nome": "TIAGO MONTEIRO LINS",
   "prontuario_aghu": "10733052",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-21",
   "data_recebimento": "2026-11-22T13:00:00",
   "amostras": [
@@ -227,7 +252,10 @@
     "amostra_aghu": 2,
     "descricao": "Biópsia gástrica (corpo)"
    }
-  ]
+  ],
+  "origem": "Internação",
+  "unidade": "9º SUL",
+  "especialidade": "CIRURGIA ONCOLOGICA"
  },
  {
   "solicitacao_aghu": 900033,
@@ -235,14 +263,16 @@
   "paciente_nome": "CARLA MOURA RANGEL",
   "prontuario_aghu": "10870693",
   "tipo_exame": "CCV",
-  "urgente": false,
   "data_solicitacao": "2026-11-22",
   "amostras": [
    {
     "amostra_aghu": 1,
     "descricao": "Esfregaço cérvico-vaginal"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)",
+  "especialidade": "GINECOLOGIA"
  },
  {
   "solicitacao_aghu": 900024,
@@ -250,7 +280,6 @@
   "paciente_nome": "XAVIER PONTES AGUIAR",
   "prontuario_aghu": "10108175",
   "tipo_exame": "CO",
-  "urgente": true,
   "data_solicitacao": "2026-11-23",
   "data_recebimento": "2026-11-24T15:00:00",
   "amostras": [
@@ -258,7 +287,10 @@
     "amostra_aghu": 1,
     "descricao": "Margem cirúrgica - mama"
    }
-  ]
+  ],
+  "origem": "Cirurgia",
+  "unidade": "BLOCO CIRÚRGICO",
+  "especialidade": "CIRURGIA TORÁCICA"
  },
  {
   "solicitacao_aghu": 900038,
@@ -266,7 +298,6 @@
   "paciente_nome": "HEITOR BRANDÃO LEAL",
   "prontuario_aghu": "10084667",
   "tipo_exame": "IHQ",
-  "urgente": false,
   "data_solicitacao": "2026-11-24",
   "data_recebimento": "2026-11-25T08:00:00",
   "amostras": [
@@ -274,7 +305,10 @@
     "amostra_aghu": 1,
     "descricao": "Bloco HP-0098/26 - painel linfoma"
    }
-  ]
+  ],
+  "origem": "Paciente Externo",
+  "unidade": "UAP: HISTOPATOLÓGICO",
+  "especialidade": ""
  },
  {
   "solicitacao_aghu": 900032,
@@ -282,7 +316,6 @@
   "paciente_nome": "BRUNO HENRIQUE SALES",
   "prontuario_aghu": "10579856",
   "tipo_exame": "CCV",
-  "urgente": false,
   "data_solicitacao": "2026-11-25",
   "data_recebimento": "2026-11-26T09:00:00",
   "amostras": [
@@ -290,7 +323,10 @@
     "amostra_aghu": 1,
     "descricao": "Esfregaço cérvico-vaginal"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)",
+  "especialidade": "GINECOLOGIA"
  },
  {
   "solicitacao_aghu": 900029,
@@ -298,7 +334,6 @@
   "paciente_nome": "DENISE VALENÇA CASTRO",
   "prontuario_aghu": "10766179",
   "tipo_exame": "CG",
-  "urgente": false,
   "data_solicitacao": "2026-11-20",
   "data_recebimento": "2026-11-21T10:00:00",
   "amostras": [
@@ -306,7 +341,10 @@
     "amostra_aghu": 1,
     "descricao": "Líquido pleural"
    }
-  ]
+  ],
+  "origem": "Internação",
+  "unidade": "8º NORTE",
+  "especialidade": "PNEUMOLOGIA"
  },
  {
   "solicitacao_aghu": 900019,
@@ -314,14 +352,16 @@
   "paciente_nome": "SOFIA MEDEIROS ROCHA",
   "prontuario_aghu": "10796667",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-21",
   "amostras": [
    {
     "amostra_aghu": 1,
     "descricao": "Biópsia de mama esquerda"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "ONCOLOGIA (AMBULATÓRIO)",
+  "especialidade": "ONCOLOGIA - MASTOLOGIA"
  },
  {
   "solicitacao_aghu": 900007,
@@ -329,7 +369,6 @@
   "paciente_nome": "GABRIELA SOUTO MAIA",
   "prontuario_aghu": "10092161",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-22",
   "data_recebimento": "2026-11-23T12:00:00",
   "amostras": [
@@ -337,7 +376,10 @@
     "amostra_aghu": 1,
     "descricao": "Linfonodo cervical"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "GASTROENTEROLOGIA (AMBULATÓRIO)",
+  "especialidade": "GASTROENTEROLOGIA"
  },
  {
   "solicitacao_aghu": 900003,
@@ -345,7 +387,6 @@
   "paciente_nome": "CARLA MOURA RANGEL",
   "prontuario_aghu": "10257787",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-23",
   "data_recebimento": "2026-11-24T13:00:00",
   "amostras": [
@@ -353,7 +394,10 @@
     "amostra_aghu": 1,
     "descricao": "Biópsia de pele - dorso"
    }
-  ]
+  ],
+  "origem": "Cirurgia",
+  "unidade": "BLOCO CIRÚRGICO",
+  "especialidade": "CIRURGIA GERAL"
  },
  {
   "solicitacao_aghu": 900009,
@@ -361,7 +405,6 @@
   "paciente_nome": "ISABELA PIRES COUTINHO",
   "prontuario_aghu": "10032244",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-24",
   "data_recebimento": "2026-11-25T14:00:00",
   "amostras": [
@@ -369,7 +412,10 @@
     "amostra_aghu": 1,
     "descricao": "Biópsia de mama esquerda"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "DERMATOLOGIA (AMBULATÓRIO)",
+  "especialidade": "DERMATOLOGIA"
  },
  {
   "solicitacao_aghu": 900013,
@@ -377,7 +423,6 @@
   "paciente_nome": "MARIANA GUSMÃO NEVES",
   "prontuario_aghu": "10209496",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-25",
   "data_recebimento": "2026-11-26T15:00:00",
   "amostras": [
@@ -385,7 +430,10 @@
     "amostra_aghu": 1,
     "descricao": "Linfonodo cervical"
    }
-  ]
+  ],
+  "origem": "Internação",
+  "unidade": "9º SUL",
+  "especialidade": "CIRURGIA ONCOLOGICA"
  },
  {
   "solicitacao_aghu": 900037,
@@ -393,14 +441,16 @@
   "paciente_nome": "GABRIELA SOUTO MAIA",
   "prontuario_aghu": "10239968",
   "tipo_exame": "IHQ",
-  "urgente": false,
   "data_solicitacao": "2026-11-20",
   "amostras": [
    {
     "amostra_aghu": 1,
     "descricao": "Bloco HP-0110/26 - Ki-67"
    }
-  ]
+  ],
+  "origem": "Paciente Externo",
+  "unidade": "UAP: HISTOPATOLÓGICO",
+  "especialidade": ""
  },
  {
   "solicitacao_aghu": 900028,
@@ -408,7 +458,6 @@
   "paciente_nome": "CAIO MONTENEGRO PAIVA",
   "prontuario_aghu": "10847335",
   "tipo_exame": "CG",
-  "urgente": false,
   "data_solicitacao": "2026-11-21",
   "data_recebimento": "2026-11-22T09:00:00",
   "amostras": [
@@ -416,7 +465,10 @@
     "amostra_aghu": 1,
     "descricao": "PAAF de tireoide"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "ENDOCRINOLOGIA (AMBULATÓRIO)",
+  "especialidade": "ENDOCRINOLOGIA"
  },
  {
   "solicitacao_aghu": 900008,
@@ -424,7 +476,6 @@
   "paciente_nome": "HEITOR BRANDÃO LEAL",
   "prontuario_aghu": "10443417",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-22",
   "data_recebimento": "2026-11-23T10:00:00",
   "amostras": [
@@ -432,7 +483,10 @@
     "amostra_aghu": 1,
     "descricao": "Pólipo de cólon"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "ONCOLOGIA (AMBULATÓRIO)",
+  "especialidade": "ONCOLOGIA - MASTOLOGIA"
  },
  {
   "solicitacao_aghu": 900002,
@@ -440,7 +494,6 @@
   "paciente_nome": "BRUNO HENRIQUE SALES",
   "prontuario_aghu": "10778572",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-23",
   "data_recebimento": "2026-11-24T11:00:00",
   "amostras": [
@@ -448,7 +501,10 @@
     "amostra_aghu": 1,
     "descricao": "Biópsia de mama esquerda"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "GASTROENTEROLOGIA (AMBULATÓRIO)",
+  "especialidade": "GASTROENTEROLOGIA"
  },
  {
   "solicitacao_aghu": 900036,
@@ -456,7 +512,6 @@
   "paciente_nome": "FÁBIO NUNES ARRAES",
   "prontuario_aghu": "10049050",
   "tipo_exame": "CCV",
-  "urgente": false,
   "data_solicitacao": "2026-11-24",
   "data_recebimento": "2026-11-25T12:00:00",
   "amostras": [
@@ -464,7 +519,10 @@
     "amostra_aghu": 1,
     "descricao": "Esfregaço cérvico-vaginal"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)",
+  "especialidade": "GINECOLOGIA"
  },
  {
   "solicitacao_aghu": 900041,
@@ -472,14 +530,16 @@
   "paciente_nome": "KARINA DUARTE PASSOS",
   "prontuario_aghu": "10667563",
   "tipo_exame": "RL",
-  "urgente": false,
   "data_solicitacao": "2026-11-25",
   "amostras": [
    {
     "amostra_aghu": 1,
     "descricao": "Lâminas externas - revisão (5 lâminas)"
    }
-  ]
+  ],
+  "origem": "Paciente Externo",
+  "unidade": "UAP: HISTOPATOLÓGICO",
+  "especialidade": ""
  },
  {
   "solicitacao_aghu": 900027,
@@ -487,7 +547,6 @@
   "paciente_nome": "BIANCA VENTURA SÁ",
   "prontuario_aghu": "10634052",
   "tipo_exame": "CG",
-  "urgente": false,
   "data_solicitacao": "2026-11-20",
   "data_recebimento": "2026-11-21T14:00:00",
   "amostras": [
@@ -495,7 +554,10 @@
     "amostra_aghu": 1,
     "descricao": "PAAF de tireoide"
    }
-  ]
+  ],
+  "origem": "Internação",
+  "unidade": "8º NORTE",
+  "especialidade": "PNEUMOLOGIA"
  },
  {
   "solicitacao_aghu": 900021,
@@ -503,7 +565,6 @@
   "paciente_nome": "ÚRSULA FONTES GALVÃO",
   "prontuario_aghu": "10357778",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-21",
   "data_recebimento": "2026-11-22T15:00:00",
   "amostras": [
@@ -511,7 +572,10 @@
     "amostra_aghu": 1,
     "descricao": "Biópsia de colo uterino"
    }
-  ]
+  ],
+  "origem": "Cirurgia",
+  "unidade": "BLOCO CIRÚRGICO",
+  "especialidade": "CIRURGIA GERAL"
  },
  {
   "solicitacao_aghu": 900015,
@@ -519,7 +583,6 @@
   "paciente_nome": "OLÍVIA CARDOSO VIANA",
   "prontuario_aghu": "10572412",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-22",
   "data_recebimento": "2026-11-23T08:00:00",
   "amostras": [
@@ -527,7 +590,10 @@
     "amostra_aghu": 1,
     "descricao": "Biópsia endoscópica de esôfago"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "DERMATOLOGIA (AMBULATÓRIO)",
+  "especialidade": "DERMATOLOGIA"
  },
  {
   "solicitacao_aghu": 900044,
@@ -535,7 +601,6 @@
   "paciente_nome": "NICOLAS BARROS FEITOSA",
   "prontuario_aghu": "10703729",
   "tipo_exame": "RL",
-  "urgente": false,
   "data_solicitacao": "2026-11-23",
   "data_recebimento": "2026-11-24T09:00:00",
   "amostras": [
@@ -543,7 +608,10 @@
     "amostra_aghu": 1,
     "descricao": "Lâminas externas - revisão (3 lâminas)"
    }
-  ]
+  ],
+  "origem": "Paciente Externo",
+  "unidade": "UAP: HISTOPATOLÓGICO",
+  "especialidade": ""
  },
  {
   "solicitacao_aghu": 900025,
@@ -551,14 +619,16 @@
   "paciente_nome": "YASMIN TORRES QUEIROZ",
   "prontuario_aghu": "10399382",
   "tipo_exame": "CO",
-  "urgente": true,
   "data_solicitacao": "2026-11-24",
   "amostras": [
    {
     "amostra_aghu": 1,
     "descricao": "Fragmento de nódulo pulmonar (peroperatório)"
    }
-  ]
+  ],
+  "origem": "Cirurgia",
+  "unidade": "BLOCO CIRÚRGICO",
+  "especialidade": "CIRURGIA ONCOLOGICA"
  },
  {
   "solicitacao_aghu": 900030,
@@ -566,7 +636,6 @@
   "paciente_nome": "EDUARDO LYRA BATISTA",
   "prontuario_aghu": "10563275",
   "tipo_exame": "CG",
-  "urgente": false,
   "data_solicitacao": "2026-11-25",
   "data_recebimento": "2026-11-26T11:00:00",
   "amostras": [
@@ -574,7 +643,10 @@
     "amostra_aghu": 1,
     "descricao": "Lavado brônquico"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "ENDOCRINOLOGIA (AMBULATÓRIO)",
+  "especialidade": "ENDOCRINOLOGIA"
  },
  {
   "solicitacao_aghu": 900040,
@@ -582,7 +654,6 @@
   "paciente_nome": "JOÃO VICTOR AMARAL",
   "prontuario_aghu": "10292476",
   "tipo_exame": "IHQ",
-  "urgente": false,
   "data_solicitacao": "2026-11-20",
   "data_recebimento": "2026-11-21T12:00:00",
   "amostras": [
@@ -590,7 +661,10 @@
     "amostra_aghu": 1,
     "descricao": "Bloco HP-0098/26 - painel linfoma"
    }
-  ]
+  ],
+  "origem": "Paciente Externo",
+  "unidade": "UAP: HISTOPATOLÓGICO",
+  "especialidade": ""
  },
  {
   "solicitacao_aghu": 900016,
@@ -598,7 +672,6 @@
   "paciente_nome": "PAULO ROBERTO MENEZES",
   "prontuario_aghu": "10232148",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-21",
   "data_recebimento": "2026-11-22T13:00:00",
   "amostras": [
@@ -606,7 +679,10 @@
     "amostra_aghu": 1,
     "descricao": "Biópsia de colo uterino"
    }
-  ]
+  ],
+  "origem": "Internação",
+  "unidade": "9º SUL",
+  "especialidade": "CIRURGIA ONCOLOGICA"
  },
  {
   "solicitacao_aghu": 900035,
@@ -614,7 +690,6 @@
   "paciente_nome": "ELISA CAMPOS TELES",
   "prontuario_aghu": "10739797",
   "tipo_exame": "CCV",
-  "urgente": false,
   "data_solicitacao": "2026-11-22",
   "data_recebimento": "2026-11-23T14:00:00",
   "amostras": [
@@ -622,7 +697,10 @@
     "amostra_aghu": 1,
     "descricao": "Esfregaço cérvico-vaginal"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)",
+  "especialidade": "GINECOLOGIA"
  },
  {
   "solicitacao_aghu": 900011,
@@ -630,14 +708,16 @@
   "paciente_nome": "KARINA DUARTE PASSOS",
   "prontuario_aghu": "10530903",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-23",
   "amostras": [
    {
     "amostra_aghu": 1,
     "descricao": "Peça de apendicectomia"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "ONCOLOGIA (AMBULATÓRIO)",
+  "especialidade": "ONCOLOGIA - MASTOLOGIA"
  },
  {
   "solicitacao_aghu": 900039,
@@ -645,7 +725,6 @@
   "paciente_nome": "ISABELA PIRES COUTINHO",
   "prontuario_aghu": "10106907",
   "tipo_exame": "IHQ",
-  "urgente": false,
   "data_solicitacao": "2026-11-24",
   "data_recebimento": "2026-11-25T08:00:00",
   "amostras": [
@@ -653,7 +732,10 @@
     "amostra_aghu": 1,
     "descricao": "Bloco HP-0123/26 - painel mama"
    }
-  ]
+  ],
+  "origem": "Paciente Externo",
+  "unidade": "UAP: HISTOPATOLÓGICO",
+  "especialidade": ""
  },
  {
   "solicitacao_aghu": 900005,
@@ -661,7 +743,6 @@
   "paciente_nome": "ELISA CAMPOS TELES",
   "prontuario_aghu": "10108473",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-25",
   "data_recebimento": "2026-11-26T09:00:00",
   "amostras": [
@@ -669,7 +750,10 @@
     "amostra_aghu": 1,
     "descricao": "Biópsia endoscópica de esôfago"
    }
-  ]
+  ],
+  "origem": "Ambulatório",
+  "unidade": "GASTROENTEROLOGIA (AMBULATÓRIO)",
+  "especialidade": "GASTROENTEROLOGIA"
  },
  {
   "solicitacao_aghu": 900042,
@@ -677,7 +761,6 @@
   "paciente_nome": "LUCAS RIBEIRO TAVARES",
   "prontuario_aghu": "10171555",
   "tipo_exame": "RL",
-  "urgente": false,
   "data_solicitacao": "2026-11-20",
   "data_recebimento": "2026-11-21T10:00:00",
   "amostras": [
@@ -685,7 +768,10 @@
     "amostra_aghu": 1,
     "descricao": "Lâminas externas - revisão (5 lâminas)"
    }
-  ]
+  ],
+  "origem": "Paciente Externo",
+  "unidade": "UAP: HISTOPATOLÓGICO",
+  "especialidade": ""
  },
  {
   "solicitacao_aghu": 900018,
@@ -693,7 +779,6 @@
   "paciente_nome": "RAFAEL SIQUEIRA DANTAS",
   "prontuario_aghu": "10849749",
   "tipo_exame": "HP",
-  "urgente": false,
   "data_solicitacao": "2026-11-21",
   "data_recebimento": "2026-11-22T11:00:00",
   "amostras": [
@@ -701,6 +786,685 @@
     "amostra_aghu": 1,
     "descricao": "Biópsia de pele - dorso"
    }
-  ]
+  ],
+  "origem": "Cirurgia",
+  "unidade": "BLOCO CIRÚRGICO",
+  "especialidade": "CIRURGIA GERAL"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Biópsia gástrica (antro)"
+   },
+   {
+    "amostra_aghu": 2,
+    "descricao": "Biópsia gástrica (corpo)"
+   },
+   {
+    "amostra_aghu": 3,
+    "descricao": "Biópsia gástrica (incisura)"
+   }
+  ],
+  "data_recebimento": "2026-11-11T08:00:00",
+  "data_solicitacao": "2026-11-10",
+  "especialidade": "GASTROENTEROLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7045,
+  "paciente_nome": "TIAGO PEIXOTO PEREIRA",
+  "prontuario_aghu": "10503465",
+  "solicitacao_aghu": 900045,
+  "tipo_exame": "HP",
+  "unidade": "GASTROENTEROLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Biópsia de colo uterino - 12 horas"
+   },
+   {
+    "amostra_aghu": 2,
+    "descricao": "Biópsia de colo uterino - 6 horas"
+   }
+  ],
+  "data_recebimento": "2026-11-11T09:00:00",
+  "data_solicitacao": "2026-11-10",
+  "especialidade": "GINECOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7046,
+  "paciente_nome": "HELENA FARIAS MONTEIRO",
+  "prontuario_aghu": "10334356",
+  "solicitacao_aghu": 900046,
+  "tipo_exame": "HP",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Biópsia de pele - braço direito"
+   }
+  ],
+  "data_recebimento": "2026-11-12T10:00:00",
+  "data_solicitacao": "2026-11-11",
+  "especialidade": "DERMATOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7047,
+  "paciente_nome": "JULIANA DUARTE MELO",
+  "prontuario_aghu": "10579519",
+  "solicitacao_aghu": 900047,
+  "tipo_exame": "HP",
+  "unidade": "DERMATOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Peça de tireoidectomia total"
+   }
+  ],
+  "data_recebimento": "2026-11-13T11:00:00",
+  "data_solicitacao": "2026-11-12",
+  "especialidade": "CIRURGIA GERAL",
+  "origem": "Cirurgia",
+  "paciente_codigo_aghu": 7048,
+  "paciente_nome": "RENATA FARIAS SILVEIRA",
+  "prontuario_aghu": "10704899",
+  "solicitacao_aghu": 900048,
+  "tipo_exame": "HP",
+  "unidade": "BLOCO CIRÚRGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Nódulo de mama direita - core biopsy"
+   }
+  ],
+  "data_recebimento": "2026-11-14T12:00:00",
+  "data_solicitacao": "2026-11-13",
+  "especialidade": "ONCOLOGIA - MASTOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7049,
+  "paciente_nome": "RENATA GUSMÃO PEREIRA",
+  "prontuario_aghu": "10583407",
+  "solicitacao_aghu": 900049,
+  "tipo_exame": "HP",
+  "unidade": "ONCOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Biópsia de próstata - lobo direito"
+   },
+   {
+    "amostra_aghu": 2,
+    "descricao": "Biópsia de próstata - lobo esquerdo"
+   },
+   {
+    "amostra_aghu": 3,
+    "descricao": "Biópsia de próstata - ápice"
+   }
+  ],
+  "data_recebimento": "2026-11-14T13:00:00",
+  "data_solicitacao": "2026-11-13",
+  "especialidade": "UROLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7050,
+  "paciente_nome": "CLARA BARBOSA ROCHA",
+  "prontuario_aghu": "10592761",
+  "solicitacao_aghu": 900050,
+  "tipo_exame": "HP",
+  "unidade": "UROLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Vesícula biliar"
+   }
+  ],
+  "data_recebimento": "2026-11-15T14:00:00",
+  "data_solicitacao": "2026-11-14",
+  "especialidade": "CIRURGIA GERAL",
+  "origem": "Cirurgia",
+  "paciente_codigo_aghu": 7051,
+  "paciente_nome": "LUANA CAVALCANTI FREITAS",
+  "prontuario_aghu": "10500061",
+  "solicitacao_aghu": 900051,
+  "tipo_exame": "HP",
+  "unidade": "BLOCO CIRÚRGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Pólipo de cólon sigmoide"
+   },
+   {
+    "amostra_aghu": 2,
+    "descricao": "Pólipo de reto"
+   }
+  ],
+  "data_recebimento": "2026-11-16T15:00:00",
+  "data_solicitacao": "2026-11-15",
+  "especialidade": "GASTROENTEROLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7052,
+  "paciente_nome": "DANIELA QUEIROZ MONTEIRO",
+  "prontuario_aghu": "10509385",
+  "solicitacao_aghu": 900052,
+  "tipo_exame": "HP",
+  "unidade": "GASTROENTEROLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Endométrio - curetagem"
+   }
+  ],
+  "data_recebimento": "2026-11-17T16:00:00",
+  "data_solicitacao": "2026-11-16",
+  "especialidade": "GINECOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7053,
+  "paciente_nome": "ANA SALES SANTANA",
+  "prontuario_aghu": "10414067",
+  "solicitacao_aghu": 900053,
+  "tipo_exame": "HP",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Linfonodo axilar esquerdo"
+   }
+  ],
+  "data_recebimento": "2026-11-17T08:00:00",
+  "data_solicitacao": "2026-11-16",
+  "especialidade": "CIRURGIA ONCOLOGICA",
+  "origem": "Cirurgia",
+  "paciente_codigo_aghu": 7054,
+  "paciente_nome": "LEONARDO TORRES LIMA",
+  "prontuario_aghu": "10443334",
+  "solicitacao_aghu": 900054,
+  "tipo_exame": "HP",
+  "unidade": "BLOCO CIRÚRGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Biópsia hepática"
+   }
+  ],
+  "data_recebimento": "2026-11-18T09:00:00",
+  "data_solicitacao": "2026-11-17",
+  "especialidade": "CLÍNICA MÉDICA",
+  "origem": "Internação",
+  "paciente_codigo_aghu": 7055,
+  "paciente_nome": "LEONARDO SALES ARAÚJO",
+  "prontuario_aghu": "10376940",
+  "solicitacao_aghu": 900055,
+  "tipo_exame": "HP",
+  "unidade": "5º NORTE"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Lesão de lábio inferior"
+   }
+  ],
+  "data_recebimento": "2026-11-19T10:00:00",
+  "data_solicitacao": "2026-11-18",
+  "especialidade": "DERMATOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7056,
+  "paciente_nome": "DIEGO SALES SANTANA",
+  "prontuario_aghu": "10244647",
+  "solicitacao_aghu": 900056,
+  "tipo_exame": "HP",
+  "unidade": "DERMATOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Peça de colectomia direita"
+   },
+   {
+    "amostra_aghu": 2,
+    "descricao": "Linfonodos pericólicos"
+   }
+  ],
+  "data_recebimento": "2026-11-20T11:00:00",
+  "data_solicitacao": "2026-11-19",
+  "especialidade": "CIRURGIA ONCOLOGICA",
+  "origem": "Cirurgia",
+  "paciente_codigo_aghu": 7057,
+  "paciente_nome": "DIEGO LACERDA BEZERRA",
+  "prontuario_aghu": "10503982",
+  "solicitacao_aghu": 900057,
+  "tipo_exame": "HP",
+  "unidade": "BLOCO CIRÚRGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Biópsia endoscópica de duodeno"
+   }
+  ],
+  "data_recebimento": "2026-11-20T12:00:00",
+  "data_solicitacao": "2026-11-19",
+  "especialidade": "GASTROENTEROLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7058,
+  "paciente_nome": "IGOR RAMOS BEZERRA",
+  "prontuario_aghu": "10288316",
+  "solicitacao_aghu": 900058,
+  "tipo_exame": "HP",
+  "unidade": "GASTROENTEROLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Peça de mastectomia esquerda"
+   }
+  ],
+  "data_recebimento": "2026-11-21T13:00:00",
+  "data_solicitacao": "2026-11-20",
+  "especialidade": "CIRURGIA ONCOLOGICA",
+  "origem": "Internação",
+  "paciente_codigo_aghu": 7059,
+  "paciente_nome": "EDUARDO VASCONCELOS ARAÚJO",
+  "prontuario_aghu": "10423149",
+  "solicitacao_aghu": 900059,
+  "tipo_exame": "HP",
+  "unidade": "9º SUL"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Biópsia de pele - couro cabeludo"
+   }
+  ],
+  "data_recebimento": "2026-11-22T14:00:00",
+  "data_solicitacao": "2026-11-21",
+  "especialidade": "DERMATOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7060,
+  "paciente_nome": "RAFAEL TORRES MONTEIRO",
+  "prontuario_aghu": "10494889",
+  "solicitacao_aghu": 900060,
+  "tipo_exame": "HP",
+  "unidade": "DERMATOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Peça de apendicectomia"
+   }
+  ],
+  "data_recebimento": "2026-11-23T15:00:00",
+  "data_solicitacao": "2026-11-22",
+  "especialidade": "CIRURGIA GERAL",
+  "origem": "Cirurgia",
+  "paciente_codigo_aghu": 7061,
+  "paciente_nome": "GABRIEL GUSMÃO ARAÚJO",
+  "prontuario_aghu": "10144532",
+  "solicitacao_aghu": 900061,
+  "tipo_exame": "HP",
+  "unidade": "BLOCO CIRÚRGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Fragmentos de ressecção transuretral de próstata"
+   }
+  ],
+  "data_recebimento": "2026-11-23T16:00:00",
+  "data_solicitacao": "2026-11-22",
+  "especialidade": "UROLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7062,
+  "paciente_nome": "SÉRGIO FARIAS PEREIRA",
+  "prontuario_aghu": "10288900",
+  "solicitacao_aghu": 900062,
+  "tipo_exame": "HP",
+  "unidade": "UROLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Biópsia gástrica (antro)"
+   }
+  ],
+  "data_recebimento": "2026-11-24T08:00:00",
+  "data_solicitacao": "2026-11-23",
+  "especialidade": "GASTROENTEROLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7063,
+  "paciente_nome": "DANIELA XAVIER BEZERRA",
+  "prontuario_aghu": "10848881",
+  "solicitacao_aghu": 900063,
+  "tipo_exame": "HP",
+  "unidade": "GASTROENTEROLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Peça de miomectomia"
+   }
+  ],
+  "data_recebimento": "2026-11-25T09:00:00",
+  "data_solicitacao": "2026-11-24",
+  "especialidade": "GINECOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7064,
+  "paciente_nome": "LEONARDO BARBOSA PEREIRA",
+  "prontuario_aghu": "10068766",
+  "solicitacao_aghu": 900064,
+  "tipo_exame": "HP",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Líquido ascítico"
+   }
+  ],
+  "data_recebimento": "2026-11-26T10:00:00",
+  "data_solicitacao": "2026-11-25",
+  "especialidade": "CLÍNICA MÉDICA",
+  "origem": "Internação",
+  "paciente_codigo_aghu": 7065,
+  "paciente_nome": "SABRINA CAVALCANTI SILVEIRA",
+  "prontuario_aghu": "10693362",
+  "solicitacao_aghu": 900065,
+  "tipo_exame": "CG",
+  "unidade": "5º NORTE"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "PAAF de linfonodo cervical"
+   }
+  ],
+  "data_recebimento": "2026-11-26T11:00:00",
+  "data_solicitacao": "2026-11-25",
+  "especialidade": "ONCOLOGIA - MASTOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7066,
+  "paciente_nome": "GABRIEL QUEIROZ ROCHA",
+  "prontuario_aghu": "10152584",
+  "solicitacao_aghu": 900066,
+  "tipo_exame": "CG",
+  "unidade": "ONCOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Líquido pleural"
+   }
+  ],
+  "data_recebimento": "2026-11-27T12:00:00",
+  "data_solicitacao": "2026-11-26",
+  "especialidade": "PNEUMOLOGIA",
+  "origem": "Internação",
+  "paciente_codigo_aghu": 7067,
+  "paciente_nome": "SÉRGIO VASCONCELOS ARAÚJO",
+  "prontuario_aghu": "10880677",
+  "solicitacao_aghu": 900067,
+  "tipo_exame": "CG",
+  "unidade": "8º NORTE"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "PAAF de tireoide"
+   }
+  ],
+  "data_recebimento": "2026-11-28T13:00:00",
+  "data_solicitacao": "2026-11-27",
+  "especialidade": "ENDOCRINOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7068,
+  "paciente_nome": "DIEGO MACIEL COSTA",
+  "prontuario_aghu": "10253121",
+  "solicitacao_aghu": 900068,
+  "tipo_exame": "CG",
+  "unidade": "ENDOCRINOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Esfregaço cérvico-vaginal"
+   }
+  ],
+  "data_recebimento": "2026-11-29T14:00:00",
+  "data_solicitacao": "2026-11-28",
+  "especialidade": "GINECOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7069,
+  "paciente_nome": "RENATA FARIAS PEREIRA",
+  "prontuario_aghu": "10130745",
+  "solicitacao_aghu": 900069,
+  "tipo_exame": "CCV",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Esfregaço cérvico-vaginal"
+   }
+  ],
+  "data_recebimento": "2026-11-29T15:00:00",
+  "data_solicitacao": "2026-11-28",
+  "especialidade": "GINECOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7070,
+  "paciente_nome": "EDUARDO VASCONCELOS SILVEIRA",
+  "prontuario_aghu": "10758865",
+  "solicitacao_aghu": 900070,
+  "tipo_exame": "CCV",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Esfregaço cérvico-vaginal"
+   }
+  ],
+  "data_recebimento": "2026-11-30T16:00:00",
+  "data_solicitacao": "2026-11-29",
+  "especialidade": "GINECOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7071,
+  "paciente_nome": "GABRIEL ALVES FREITAS",
+  "prontuario_aghu": "10698831",
+  "solicitacao_aghu": 900071,
+  "tipo_exame": "CCV",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Esfregaço cérvico-vaginal"
+   }
+  ],
+  "data_recebimento": "2026-12-01T08:00:00",
+  "data_solicitacao": "2026-11-30",
+  "especialidade": "GINECOLOGIA",
+  "origem": "Ambulatório",
+  "paciente_codigo_aghu": 7072,
+  "paciente_nome": "RENATA PEIXOTO PEREIRA",
+  "prontuario_aghu": "10238184",
+  "solicitacao_aghu": 900072,
+  "tipo_exame": "CCV",
+  "unidade": "GINECOLOGIA (AMBULATÓRIO)"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Linfonodo sentinela axilar (peroperatório)"
+   }
+  ],
+  "data_recebimento": "2026-12-02T09:00:00",
+  "data_solicitacao": "2026-12-01",
+  "especialidade": "CIRURGIA ONCOLOGICA",
+  "origem": "Cirurgia",
+  "paciente_codigo_aghu": 7073,
+  "paciente_nome": "CLARA RAMOS ARAÚJO",
+  "prontuario_aghu": "10424861",
+  "solicitacao_aghu": 900073,
+  "tipo_exame": "CO",
+  "unidade": "BLOCO CIRÚRGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Margem cirúrgica - cólon (peroperatório)"
+   }
+  ],
+  "data_recebimento": "2026-12-02T10:00:00",
+  "data_solicitacao": "2026-12-01",
+  "especialidade": "CIRURGIA GERAL",
+  "origem": "Cirurgia",
+  "paciente_codigo_aghu": 7074,
+  "paciente_nome": "JULIANA SALES ROCHA",
+  "prontuario_aghu": "10348526",
+  "solicitacao_aghu": 900074,
+  "tipo_exame": "CO",
+  "unidade": "BLOCO CIRÚRGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Nódulo de tireoide (peroperatório)"
+   }
+  ],
+  "data_recebimento": "2026-12-03T11:00:00",
+  "data_solicitacao": "2026-12-02",
+  "especialidade": "CIRURGIA GERAL",
+  "origem": "Cirurgia",
+  "paciente_codigo_aghu": 7075,
+  "paciente_nome": "JULIANA ALVES MELO",
+  "prontuario_aghu": "10788077",
+  "solicitacao_aghu": 900075,
+  "tipo_exame": "CO",
+  "unidade": "BLOCO CIRÚRGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Bloco HP-0141/26 - painel pulmão"
+   }
+  ],
+  "data_recebimento": "2026-12-04T12:00:00",
+  "data_solicitacao": "2026-12-03",
+  "especialidade": "",
+  "origem": "Paciente Externo",
+  "paciente_codigo_aghu": 7076,
+  "paciente_nome": "TIAGO PEIXOTO COSTA",
+  "prontuario_aghu": "10110353",
+  "solicitacao_aghu": 900076,
+  "tipo_exame": "IHQ",
+  "unidade": "UAP: HISTOPATOLÓGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Bloco HP-0152/26 - receptores hormonais"
+   }
+  ],
+  "data_recebimento": "2026-12-05T13:00:00",
+  "data_solicitacao": "2026-12-04",
+  "especialidade": "",
+  "origem": "Paciente Externo",
+  "paciente_codigo_aghu": 7077,
+  "paciente_nome": "FERNANDA XAVIER ARAÚJO",
+  "prontuario_aghu": "10122816",
+  "solicitacao_aghu": 900077,
+  "tipo_exame": "IHQ",
+  "unidade": "UAP: HISTOPATOLÓGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Bloco HP-0160/26 - painel melanocítico"
+   }
+  ],
+  "data_recebimento": "2026-12-05T14:00:00",
+  "data_solicitacao": "2026-12-04",
+  "especialidade": "",
+  "origem": "Paciente Externo",
+  "paciente_codigo_aghu": 7078,
+  "paciente_nome": "BEATRIZ SALES MONTEIRO",
+  "prontuario_aghu": "10090748",
+  "solicitacao_aghu": 900078,
+  "tipo_exame": "IHQ",
+  "unidade": "UAP: HISTOPATOLÓGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Lâminas externas - revisão (4 lâminas)"
+   }
+  ],
+  "data_recebimento": "2026-12-06T15:00:00",
+  "data_solicitacao": "2026-12-05",
+  "especialidade": "",
+  "origem": "Paciente Externo",
+  "paciente_codigo_aghu": 7079,
+  "paciente_nome": "MARIANA XAVIER SANTANA",
+  "prontuario_aghu": "10542847",
+  "solicitacao_aghu": 900079,
+  "tipo_exame": "RL",
+  "unidade": "UAP: HISTOPATOLÓGICO"
+ },
+ {
+  "amostras": [
+   {
+    "amostra_aghu": 1,
+    "descricao": "Lâminas externas - revisão (2 lâminas)"
+   }
+  ],
+  "data_recebimento": "2026-12-07T16:00:00",
+  "data_solicitacao": "2026-12-06",
+  "especialidade": "",
+  "origem": "Paciente Externo",
+  "paciente_codigo_aghu": 7080,
+  "paciente_nome": "JULIANA SALES LIMA",
+  "prontuario_aghu": "10361248",
+  "solicitacao_aghu": 900080,
+  "tipo_exame": "RL",
+  "unidade": "UAP: HISTOPATOLÓGICO"
  }
 ]

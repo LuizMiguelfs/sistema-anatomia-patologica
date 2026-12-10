@@ -1,7 +1,7 @@
 """Carga de DEMONSTRAÇÃO do MVP: usuários por perfil e solicitações FICTÍCIAS em várias fases.
 
-Inclui o alerta de urgência: Congelações (sempre urgentes), pedidos urgentes do AGHU simulado e
-duas marcações manuais fictícias, com justificativa e auditoria, em "Não retirados" e na Microscopia.
+Inclui o alerta de urgência: Congelações (sempre urgentes) e duas marcações manuais fictícias, com
+justificativa e auditoria, em "Não retirados" e na Microscopia. O AGHU não informa urgência.
 
 Usa as mesmas regras do sistema (controllers), então tudo fica com movimentação e auditoria.
 Só roda fora de produção, com o AGHU SIMULADO e num banco sem solicitações.
@@ -25,11 +25,14 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from src.config import settings
-from src.controllers import ocorrencia_controller, fase_controller, retirada_controller, solicitacao_controller
-from src.helpers.macroscopia_cassetes import amostras_com_codigo
+from fastapi import HTTPException
+
+from src.controllers import fase_controller, laudo_controller, ocorrencia_controller, retirada_controller, solicitacao_controller
 from src.models.authorized_user import AuthorizedUser
 from src.providers.implementations.aghu_solicitacao_simulado_provider import AghuSolicitacaoSimuladoProvider
 from src.providers.implementations.solicitacao_sqlite_provider import SolicitacaoSqliteProvider
+
+from scripts import seed_textos as textos
 
 #: Usuários de demonstração (login -> perfil).
 USUARIOS = {
@@ -38,30 +41,28 @@ USUARIOS = {
     "demo.patologista": "PRECEPTORIA",
     "demo.laboratorio": "LABORATORIO",
     "demo.chefia": "CHEFIA",
+    # Mais residentes, para dividir os exames da Macroscopia (nomes fictícios).
+    "demo.residente2": "RESIDENTE",
+    "demo.residente3": "RESIDENTE",
+}
+
+#: Nomes de exibição fictícios (os demais ficam "Demonstração <perfil>").
+NOMES = {
+    "demo.residente": "Demonstração Residente",
+    "demo.residente2": "Bruna Lacerda",
+    "demo.residente3": "Davi Moura",
 }
 REC = {"username": "demo.recepcao", "role": "RECEPCAO"}
 RES = {"username": "demo.residente", "role": "RESIDENTE"}
 PAT = {"username": "demo.patologista", "role": "PRECEPTORIA"}
 LAB = {"username": "demo.laboratorio", "role": "LABORATORIO"}
 
-MACRO = {
-    "descricao_macroscopica": "Fragmento irregular, pardacento, medindo 1,2 x 0,8 x 0,5 cm.",
-    "laudo_macroscopico": "Material recebido em formol, identificado. Incluído em totalidade.",
-}
 
-
-def _macro(solicitacao: Dict[str, Any]) -> Dict[str, Any]:
-    """Macroscopia fictícia com um cassete por amostra (A1, B1...), como o formulário exige para concluir."""
-    cassetes = [
-        {"identificacao": f"{amostra['codigo']}1", "descricao": amostra.get("descricao") or "Fragmento",
-         "fragmentos": 2, "fragmentos_varios": False}
-        for amostra in amostras_com_codigo(solicitacao["amostras"])
-    ]
-    return {**MACRO, "cassetes": cassetes}
-PROC_HP = {"inicio": "Histotécnico", "qtd_blocos": 1, "qtd_laminas": 2, "coloracao": "HE"}
-PROC_CITO = {"material_liquido": True, "cell_block": False, "qtd_laminas": 2, "coloracao": "Papanicolaou"}
-MICRO = {"pre_laudo": "Mucosa com processo inflamatório crônico inespecífico.",
-         "diagnostico": "Processo inflamatório crônico inespecífico. Ausência de malignidade nesta amostra."}
+#: Ocorrências fictícias registradas em texto no Processamento Técnico.
+OCORRENCIAS_TEXTO = [
+    "DEMONSTRAÇÃO (fictício): bloco com fragmento muito pequeno; corte feito em níveis.",
+    "DEMONSTRAÇÃO (fictício): processador reiniciado durante a noite; cassetes reprocessados.",
+]
 
 
 #: Marcações manuais de urgência da demonstração (justificativas fictícias, identificadas como tal).
@@ -83,26 +84,48 @@ async def _usuarios(session) -> None:
         if existente:
             existente.role, existente.active = perfil, True
         else:
-            session.add(AuthorizedUser(username=login, role=perfil, active=True, nome=f"Demonstração {perfil.title()}"))
+            session.add(AuthorizedUser(username=login, role=perfil, active=True,
+                                       nome=NOMES.get(login, f"Demonstração {perfil.title()}")))
     await session.commit()
+
+
+#: Devoluções fictícias (motivos do papel de não conformidade). As três primeiras voltam corrigidas;
+#: a última fica aguardando o material, em "Não retirados".
+DEVOLUCOES_REAPRESENTADAS = [
+    ["IDENTIFICACAO_ILEGIVEL"],
+    ["ACONDICIONAMENTO", "QUANTIDADE_DE_FRASCOS"],
+    ["IDENTIFICACAO_ILEGIVEL"],
+]
+DEVOLUCAO_ABERTA = ["LATERALIDADE"]
+OBSERVACAO_DEVOLUCAO = "DEMONSTRAÇÃO (fictício): lateralidade não informada na requisição."
 
 
 async def _abrir_todas(provider: SolicitacaoSqliteProvider, aghu: AghuSolicitacaoSimuladoProvider) -> List[Dict[str, Any]]:
     """Abre todas as solicitações fictícias (recebidas), como a Recepção faria."""
-    solicitacoes = []
-    # Três recusas fictícias permanecem no histórico após a correção pelo setor de origem.
-    motivos = ["Identificação incompleta", "Frasco inadequado", "Identificação incompleta"]
-    for indice, numero in enumerate(aghu.listar_numeros()):
-        if indice < len(motivos):
-            triagem = await ocorrencia_controller.registrar(
-                numero, "RECUSADA", motivos[indice], "", None, REC, "127.0.0.1", provider, aghu,
-            )
-            await ocorrencia_controller.registrar(
-                numero, "REAPRESENTADA", "Material corrigido pelo setor", "", triagem["itens"][-1]["id"],
-                REC, "127.0.0.1", provider, aghu,
-            )
-        solicitacoes.append(await solicitacao_controller.abrir_solicitacao(numero, REC, "127.0.0.1", provider, aghu))
-    return solicitacoes
+    return [
+        await solicitacao_controller.abrir_solicitacao(numero, REC, "127.0.0.1", provider, aghu)
+        for numero in aghu.listar_numeros()
+    ]
+
+
+async def _devolucoes_corrigidas(provider: SolicitacaoSqliteProvider, solicitacoes: List[Dict[str, Any]]) -> None:
+    """Três devoluções na Recepção, já reapresentadas: ficam no histórico e nas métricas do painel."""
+    for solicitacao, motivos in zip(solicitacoes, DEVOLUCOES_REAPRESENTADAS):
+        painel = await ocorrencia_controller.devolver(solicitacao["id"], motivos, None, None, REC, "127.0.0.1", provider)
+        await ocorrencia_controller.reapresentar(
+            solicitacao["id"], painel["acoes"]["devolucao_aberta_id"], "Material corrigido pelo setor de origem",
+            REC, "127.0.0.1", provider,
+        )
+
+
+async def _devolucao_aberta(provider: SolicitacaoSqliteProvider) -> None:
+    """Uma HP ainda não retirada devolvida para correção, aguardando o material."""
+    pagina = await retirada_controller.listar_solicitacoes("NAO_RETIRADO", {"tipo_exame": "HP"}, 1, 100, provider)
+    alvo = next((s for s in pagina["items"] if not s["urgente"]), None)
+    if alvo:
+        await ocorrencia_controller.devolver(
+            alvo["id"], DEVOLUCAO_ABERTA, None, OBSERVACAO_DEVOLUCAO, REC, "127.0.0.1", provider,
+        )
 
 
 async def _datas_de_abertura(session, solicitacoes: List[Dict[str, Any]]) -> None:
@@ -120,7 +143,12 @@ async def _datas_de_abertura(session, solicitacoes: List[Dict[str, Any]]) -> Non
 
 
 async def _avancar(provider: SolicitacaoSqliteProvider, solicitacoes: List[Dict[str, Any]]) -> None:
-    """Leva parte das solicitações por algumas fases, deixando pendências em todas as filas."""
+    """Leva as solicitações pelas fases com conteúdo fictício e variado em cada fase já percorrida.
+
+    Cada tipo fica com exames em todos os pontos do caminho (pendente, rascunho, concluído,
+    aguardando liberação, liberado e arquivado), e todo exame já passado por uma fase tem o
+    formulário dela preenchido. A macro é feita ora pelo residente, ora pelo técnico.
+    """
     por_tipo: Dict[str, List[Dict[str, Any]]] = {}
     for solicitacao in solicitacoes:
         por_tipo.setdefault(solicitacao["tipo_exame"], []).append(solicitacao)
@@ -134,54 +162,122 @@ async def _avancar(provider: SolicitacaoSqliteProvider, solicitacoes: List[Dict[
     async def salvar(etapa, solicitacao, usuario, dados):
         await fase_controller.salvar_fase(etapa, solicitacao["id"], dados, usuario, "127.0.0.1", provider)
 
-    # HP: 5 ficam em "Não retirados"; as demais se espalham por Macroscopia, Processamento e Microscopia.
+    async def liberar(solicitacao, arquivar):
+        """Liberação fictícia do laudo (e arquivamento), só onde a demonstração permite."""
+        try:
+            await laudo_controller.simular_liberacao(solicitacao["id"], PAT, "127.0.0.1", provider)
+            if arquivar:
+                await laudo_controller.arquivar_solicitacao(solicitacao["id"], PAT, "127.0.0.1", provider)
+        except HTTPException:
+            pass  # fora do modo de demonstração: fica aguardando a liberação
+
+    async def processamento_hp(solicitacao, concluido):
+        form = await fase_controller.obter_fase("PROCESSAMENTO", solicitacao["id"], LAB, provider)
+        laminas = list(form["dados"]["laminas"] or [])
+        especiais = textos.coloracoes_especiais(solicitacao)
+        for cassete in form["cassetes_macro"][:2]:  # "Gerar nova lâmina" nos primeiros cassetes
+            laminas += [{"cassete": cassete["identificacao"], "coloracao": c} for c in especiais]
+        dados = {"laminas": laminas}
+        await (concluir if concluido else salvar)("PROCESSAMENTO", solicitacao, LAB, dados)
+
+    # HP: 5 ficam em "Não retirados"; as demais percorrem o caminho até o arquivo.
     hp = por_tipo.get("HP", [])
     for i, solicitacao in enumerate(hp[5:]):
         await retirar(solicitacao)
-        if i % 6 == 0:
+        estado = i % 9
+        quem_faz_macro = LAB if i % 2 else RES
+        if estado == 0:
             continue  # Macroscopia pendente, sem nada salvo
-        if i % 6 == 1:
-            await salvar("MACROSCOPIA", solicitacao, RES, {"descricao_macroscopica": MACRO["descricao_macroscopica"]})
-            continue  # Macroscopia com rascunho
-        await concluir("MACROSCOPIA", solicitacao, RES, _macro(solicitacao))
-        if i % 6 == 2:
+        if estado == 1:
+            await salvar("MACROSCOPIA", solicitacao, quem_faz_macro, textos.macroscopia(solicitacao, completa=False))
+            continue  # Macroscopia com rascunho (só a primeira amostra)
+        await concluir("MACROSCOPIA", solicitacao, quem_faz_macro, textos.macroscopia(solicitacao))
+        if estado == 2:
             continue  # Processamento pendente
-        await concluir("PROCESSAMENTO", solicitacao, LAB, PROC_HP)
-        if i % 6 == 3:
+        await processamento_hp(solicitacao, concluido=estado != 3)
+        if estado == 3:
+            continue  # Processamento com rascunho
+        micro = textos.microscopia(solicitacao)
+        if estado == 4:
             continue  # Microscopia pendente
-        if i % 6 == 4:
-            await salvar("MICROSCOPIA", solicitacao, RES, {"pre_laudo": MICRO["pre_laudo"]})
+        if estado == 5:
+            await salvar("MICROSCOPIA", solicitacao, RES, {"pre_laudo": micro["pre_laudo"]})
             continue  # pré-laudo salvo, aguardando o patologista
-        await concluir("MICROSCOPIA", solicitacao, PAT, MICRO)  # aguardando liberação do laudo (T08)
+        await salvar("MICROSCOPIA", solicitacao, RES, {"pre_laudo": micro["pre_laudo"]})
+        await concluir("MICROSCOPIA", solicitacao, PAT, micro)
+        if estado == 6:
+            continue  # aguardando a liberação do laudo
+        await liberar(solicitacao, arquivar=estado == 8)
 
-    # Uma HP na Microscopia com IHQ pedida (encaminhamento): aparece na fila da IHQ.
+    # IHQ pedida na Microscopia (corre em paralelo): uma em andamento, outra já com resultado.
     micro_pendentes = [c for c in hp[5:] if (await provider.buscar_por_id(c["id"]))["etapa_atual"] == "MICROSCOPIA"]
-    if micro_pendentes:
+    for n, solicitacao in enumerate(micro_pendentes[:2]):
         await solicitacao_controller.encaminhar_solicitacao(
-            micro_pendentes[0]["id"], "IHQ", "Painel imuno-histoquímico para definição diagnóstica", PAT, "127.0.0.1", provider,
+            solicitacao["id"], "IHQ", "Painel imuno-histoquímico para definição diagnóstica", PAT, "127.0.0.1", provider,
         )
+        painel = {**solicitacao, "amostras": [{"descricao": "receptores hormonais mama"}]}
+        await (concluir if n else salvar)("IHQ", solicitacao, PAT, textos.ihq(painel, completa=bool(n)))
 
-    # Congelação: 1 em "Não retirados" (urgente), 2 pendentes, 1 concluída.
-    co = por_tipo.get("CO", [])
-    for i, solicitacao in enumerate(co[1:]):
+    # Congelação: 1 em "Não retirados" (urgente); as demais pendente, em análise, concluída e arquivada.
+    for i, solicitacao in enumerate(por_tipo.get("CO", [])[1:]):
         await retirar(solicitacao)
-        if i == 2:
-            await concluir("CONGELACAO", solicitacao, PAT, {
-                "analise_preliminar": "Nódulo firme, esbranquiçado, 1,5 cm.",
-                "resultado": "Negativo para malignidade na amostra examinada.", "bloco_avisado": True,
-            })
+        estado = i % 5
+        if estado == 0:
+            continue
+        if estado == 1:
+            await salvar("CONGELACAO", solicitacao, RES, textos.congelacao(solicitacao, completa=False))
+            continue
+        await concluir("CONGELACAO", solicitacao, PAT, textos.congelacao(solicitacao))
+        if estado >= 3:
+            await liberar(solicitacao, arquivar=estado == 4)
 
-    # Citologia: 1 de cada em "Não retirados"; as demais no Processamento ou na Microscopia.
+    # Citologia: 1 de cada em "Não retirados"; as demais do processamento ao arquivo.
     for tipo in ("CG", "CCV"):
         for i, solicitacao in enumerate(por_tipo.get(tipo, [])[1:]):
             await retirar(solicitacao)
-            if i % 2 == 1:
-                await concluir("PROCESSAMENTO", solicitacao, LAB, PROC_CITO)
+            estado = i % 5
+            if estado == 0:
+                continue  # Processamento pendente
+            await concluir("PROCESSAMENTO", solicitacao, LAB, textos.processamento_cito(solicitacao))
+            micro = textos.microscopia(solicitacao)
+            if estado == 1:
+                continue  # Microscopia pendente
+            await salvar("MICROSCOPIA", solicitacao, RES, {"pre_laudo": micro["pre_laudo"]})
+            if estado == 2:
+                continue  # aguardando o patologista
+            await concluir("MICROSCOPIA", solicitacao, PAT, micro)
+            if estado == 4:
+                await liberar(solicitacao, arquivar=True)
 
-    # IHQ e Revisão de Lâmina: 1 de cada em "Não retirados"; as demais nas suas filas.
-    for tipo in ("IHQ", "RL"):
-        for solicitacao in por_tipo.get(tipo, [])[1:]:
-            await retirar(solicitacao)
+    # IHQ direta: pendente, em andamento e concluída.
+    for i, solicitacao in enumerate(por_tipo.get("IHQ", [])[1:]):
+        await retirar(solicitacao)
+        if i % 3 == 1:
+            await salvar("IHQ", solicitacao, RES, textos.ihq(solicitacao, completa=False))
+        elif i % 3 == 2:
+            await concluir("IHQ", solicitacao, PAT, textos.ihq(solicitacao))
+
+    # Revisão de lâmina: pendente, com pré-laudo, concluída e arquivada.
+    for i, solicitacao in enumerate(por_tipo.get("RL", [])[1:]):
+        await retirar(solicitacao)
+        estado = i % 4
+        dados = textos.revisao(solicitacao)
+        if estado == 0:
+            continue
+        await salvar("REVISAO", solicitacao, RES, {"qtd_laminas": dados["qtd_laminas"], "pre_laudo": dados["pre_laudo"]})
+        if estado == 1:
+            continue
+        await concluir("REVISAO", solicitacao, PAT, dados)
+        if estado == 3:
+            await liberar(solicitacao, arquivar=True)
+
+    # Ocorrências em texto (depois de alguma fase registrar informação, não cabe não conformidade).
+    em_processamento = [c for c in hp[5:] if (await provider.buscar_por_id(c["id"]))["etapa_atual"] == "PROCESSAMENTO"]
+    for solicitacao, texto in zip(em_processamento, OCORRENCIAS_TEXTO):
+        await ocorrencia_controller.registrar(solicitacao["id"], False, [], None, texto, False, LAB, "127.0.0.1", provider)
+
+    # A Macroscopia dividida igualmente entre residentes e técnicos.
+    await fase_controller.distribuir_igualmente("MACROSCOPIA", None, RES, "127.0.0.1", provider)
 
 
 async def _urgencias_manuais(provider: SolicitacaoSqliteProvider, solicitacoes: List[Dict[str, Any]]) -> None:
@@ -228,16 +324,20 @@ async def _carga(dsn: str) -> None:
     fabrica = async_sessionmaker(engine, expire_on_commit=False)
     try:
         async with fabrica() as session:
+            await _usuarios(session)  # mesmo num banco já carregado: cria os usuários de demonstração que faltam
             total = (await session.execute(text("SELECT COUNT(*) FROM solicitacoes_exame"))).scalar()
             if total:
-                raise SystemExit("O banco já tem solicitações. Para recomeçar, apague data/app.db e rode de novo.")
-            await _usuarios(session)
+                print("Usuários de demonstração atualizados. O banco já tem solicitações, então os exames "
+                      "fictícios não foram recarregados (para isso, renomeie data/app.db e rode de novo).")
+                return
             provider = SolicitacaoSqliteProvider(session)
             aghu = AghuSolicitacaoSimuladoProvider(settings.AGHU_SIMULADO_PATH)
             solicitacoes = await _abrir_todas(provider, aghu)
             await _datas_de_abertura(session, solicitacoes)
+            await _devolucoes_corrigidas(provider, solicitacoes)
             await _avancar(provider, solicitacoes)
             await _urgencias_manuais(provider, solicitacoes)
+            await _devolucao_aberta(provider)
         print(f"Carga concluída: {len(solicitacoes)} solicitações fictícias e {len(USUARIOS)} usuários de demonstração.")
         print("Usuários: " + ", ".join(f"{u} ({p})" for u, p in USUARIOS.items()))
     finally:
