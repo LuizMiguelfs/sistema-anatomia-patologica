@@ -18,7 +18,7 @@ services:
       - key: AUTH_ALLOW_MOCK
         value: "true"
       - key: MOCK_AUTH_USERS
-        value: demo.recepcao,demo.residente,demo.patologista,demo.laboratorio,demo.chefia
+        value: demo.recepcao,demo.residente,demo.residente2,demo.residente3,demo.patologista,demo.laboratorio,demo.chefia
       - key: CARGA_DEMONSTRACAO
         value: "true"
       # Segredos: o Render gera o JWT; os outros dois são preenchidos no painel ao criar o Blueprint.
