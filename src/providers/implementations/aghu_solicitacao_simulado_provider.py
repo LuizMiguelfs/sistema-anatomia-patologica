@@ -6,7 +6,7 @@ em produção: `src/config.py` exige o AGHU real (POSTGRES) quando ENV=productio
 
 Formato de cada item do JSON:
     {"solicitacao_aghu": 900001, "paciente_codigo_aghu": 5001, "paciente_nome": "...",
-     "prontuario_aghu": "10000001", "tipo_exame": "HP", "urgente": false,
+     "prontuario_aghu": "10000001", "tipo_exame": "HP",
      "data_solicitacao": "2026-11-20", "data_recebimento": "2026-11-21T08:00:00",
      "amostras": [{"amostra_aghu": 1, "descricao": "..."}]}
 `data_solicitacao` (pedido) e `data_recebimento` (recebimento no AGHU) são opcionais.

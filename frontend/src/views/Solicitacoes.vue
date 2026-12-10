@@ -28,8 +28,7 @@
       </router-link>
     </nav>
 
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-gray-600">{{ descricaoAba }}</p>
+      <div v-if="auth.role === 'RECEPCAO' && situacao === 'NAO_RETIRADO'" class="flex justify-end">
         <Button v-if="auth.role === 'RECEPCAO' && situacao === 'NAO_RETIRADO'" variant="primary" @click="abrirModalAghu">
           Abrir solicitação do AGHU
         </Button>
@@ -39,30 +38,30 @@
       <div class="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-white p-4 md:grid-cols-12">
         <input
           v-model="filtros.busca"
-          class="rounded border p-2 text-sm md:col-span-4"
+          class="rounded-md border bg-white px-3 py-2 text-sm md:col-span-4"
           aria-label="Buscar solicitação ou amostra"
           :placeholder="situacao === 'TODAS' ? 'Prontuário ou código do exame ou da amostra' : 'Prontuário, código AGHU ou código interno'"
           @keyup.enter="pesquisar(1)"
         />
-        <select v-model="filtros.tipo_exame" class="rounded border p-2 text-sm md:col-span-3" aria-label="Tipo de exame">
+        <select v-model="filtros.tipo_exame" class="rounded-md border bg-white px-3 py-2 text-sm md:col-span-3" aria-label="Tipo de exame">
           <option value="">Todos os tipos de exame</option>
           <option v-for="t in TIPOS_EXAME" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
         </select>
         <div class="flex items-center gap-2 text-sm text-gray-600 md:col-span-4">
           <span class="shrink-0">{{ situacao === 'RETIRADO' ? 'Retirado entre' : situacao === 'ARQUIVADO' ? 'Atualizado entre' : 'Aberto no SAP entre' }}</span>
-          <input v-model="filtros.de" type="date" class="min-w-0 flex-1 rounded border p-2 text-sm" aria-label="Data inicial" />
+          <input v-model="filtros.de" type="date" class="min-w-0 flex-1 rounded-md border bg-white px-3 py-2 text-sm" aria-label="Data inicial" />
           <span class="shrink-0">e</span>
-          <input v-model="filtros.ate" type="date" class="min-w-0 flex-1 rounded border p-2 text-sm" aria-label="Data final" />
+          <input v-model="filtros.ate" type="date" class="min-w-0 flex-1 rounded-md border bg-white px-3 py-2 text-sm" aria-label="Data final" />
         </div>
         <div class="flex gap-2 md:col-span-1">
           <Button variant="primary" :loading="carregando" @click="pesquisar(1)">Buscar</Button>
         </div>
         <template v-if="situacao === 'TODAS'">
-          <select v-model="filtros.etapa" class="rounded border p-2 text-sm md:col-span-3" aria-label="Etapa">
+          <select v-model="filtros.etapa" class="rounded-md border bg-white px-3 py-2 text-sm md:col-span-3" aria-label="Etapa">
             <option value="">Todas as etapas</option>
             <option v-for="(rotulo, codigo) in ETAPAS" :key="codigo" :value="codigo">{{ rotulo }}</option>
           </select>
-          <select v-model="filtros.status" class="rounded border p-2 text-sm md:col-span-3" aria-label="Status">
+          <select v-model="filtros.status" class="rounded-md border bg-white px-3 py-2 text-sm md:col-span-3" aria-label="Status">
             <option value="">Todos os status</option>
             <option v-for="(rotulo, codigo) in STATUS" :key="codigo" :value="codigo">{{ rotulo }}</option>
           </select>
@@ -72,7 +71,7 @@
         </div>
       </div>
 
-      <AlertaUrgencia v-if="situacao === 'NAO_RETIRADO'" :alerta="alerta" onde="retirada na recepção" :demonstracao="demonstracao" />
+      <AlertaUrgencia v-if="situacao === 'NAO_RETIRADO'" :alerta="alerta" onde="retirada na recepção" />
 
       <p v-if="erro" class="rounded bg-red-50 p-3 text-sm text-red-700" role="alert">{{ erro }}</p>
       <p v-if="aviso" class="rounded bg-green-50 p-3 text-sm text-green-800" role="status">{{ aviso }}</p>
@@ -81,17 +80,14 @@
       <div class="w-full overflow-x-auto rounded-lg border border-gray-200 bg-white">
         <table class="w-full text-left">
           <thead>
-            <tr class="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500">
-              <th class="px-3 py-2">Código interno</th>
-              <th class="px-3 py-2">Código AGHU</th>
-              <th class="px-3 py-2">Paciente</th>
-              <th class="px-3 py-2">Prontuário</th>
-              <th class="px-3 py-2">Exame</th>
-              <th class="px-3 py-2">Amostras</th>
-              <th class="px-3 py-2">{{ situacao === 'RETIRADO' ? 'Retirado em' : situacao === 'ARQUIVADO' ? 'Arquivado em' : 'Aberto no SAP em' }}</th>
-              <th v-if="situacao === 'TODAS'" class="px-3 py-2">Retirada / responsável atual</th>
-              <th v-if="situacao === 'RETIRADO' || situacao === 'TODAS'" class="px-3 py-2">Fase atual</th>
-              <th v-if="estacaoAutenticada" class="px-3 py-2"></th>
+            <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-medium text-gray-500">
+              <th class="px-4 py-2.5">Exame</th>
+              <th class="px-4 py-2.5">Paciente</th>
+              <th class="px-4 py-2.5">Amostras</th>
+              <th class="px-4 py-2.5">{{ situacao === 'RETIRADO' ? 'Retirado em' : situacao === 'ARQUIVADO' ? 'Arquivado em' : 'Aberto no SAP em' }}</th>
+              <th v-if="situacao === 'TODAS'" class="px-4 py-2.5">Retirada e responsável</th>
+              <th v-if="situacao === 'RETIRADO' || situacao === 'TODAS'" class="px-4 py-2.5">Fase atual</th>
+              <th v-if="estacaoAutenticada" class="px-4 py-2.5"><span class="sr-only">Ações</span></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-100">
@@ -102,12 +98,15 @@
               v-else
               :key="s.id"
               class="align-top text-sm text-gray-700"
-              :class="s.urgente && situacao === 'NAO_RETIRADO' ? 'bg-red-50/60' : 'hover:bg-gray-50'"
+              :class="s.urgente && situacao === 'NAO_RETIRADO' ? 'linha-urgente hover:bg-gray-50' : 'hover:bg-gray-50'"
             >
-              <td class="px-3 py-3 whitespace-nowrap">
-                <span class="whitespace-nowrap font-mono font-semibold">{{ s.identificador_interno }}</span>
-                <span v-if="s.urgente" class="ml-2 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold uppercase text-white" :title="origemDaUrgencia(s.urgencia_origem, s.urgencia_motivo)">Urgente</span>
-                <span v-if="s.urgente && situacao === 'NAO_RETIRADO'" class="mt-1 block max-w-[16rem] whitespace-normal text-xs text-red-800">{{ origemDaUrgencia(s.urgencia_origem, s.urgencia_motivo) }}</span>
+              <td class="px-4 py-3">
+                <span class="flex flex-wrap items-center gap-2">
+                  <span class="whitespace-nowrap font-mono font-semibold text-gray-900">{{ s.identificador_interno }}</span>
+                  <span v-if="s.urgente" class="selo-urgente" :title="origemDaUrgencia(s.urgencia_origem, s.urgencia_motivo)">Urgente</span>
+                  <span v-if="s.devolvida" class="etiqueta border-amber-300 bg-amber-50 text-amber-900">Devolvida para correção</span>
+                </span>
+                <span class="block whitespace-nowrap text-xs text-gray-500">{{ s.tipo_exame }}, AGHU <span class="font-mono">{{ s.solicitacao_aghu }}</span></span>
                 <UrgenciaSolicitacao
                   v-if="situacao === 'NAO_RETIRADO' && podeMarcarUrgencia"
                   class="mt-1 block"
@@ -122,32 +121,34 @@
                   @alterado="urgenciaAlterada(s)"
                 />
               </td>
-              <td class="px-3 py-3 font-mono">{{ s.solicitacao_aghu }}</td>
-              <td class="px-3 py-3">{{ s.paciente_nome }}</td>
-              <td class="px-3 py-3 font-mono">{{ s.prontuario_aghu || '—' }}</td>
-              <td class="px-3 py-3">{{ s.tipo_exame }}</td>
-              <td class="px-3 py-3">
-                <span class="font-semibold">{{ s.qtd_amostras }}</span>
-                <span class="block text-xs text-gray-500">{{ s.descricao_amostras || 'Sem descrição no AGHU' }}</span>
+              <td class="min-w-[11rem] px-4 py-3">
+                <span class="block text-gray-900">{{ formatarNome(s.paciente_nome) }}</span>
+                <span class="block text-xs text-gray-500">Prontuário <span class="font-mono">{{ s.prontuario_aghu || '—' }}</span></span>
               </td>
-              <td class="px-3 py-3 whitespace-nowrap">
+              <td class="min-w-[12rem] max-w-[20rem] px-4 py-3">
+                <ListaAmostras :amostras="s.amostras ?? []" :quantidade="s.qtd_amostras" />
+              </td>
+              <td class="whitespace-nowrap px-4 py-3">
                 {{ formatarDataHora(situacao === 'RETIRADO' ? s.retirado_em : situacao === 'ARQUIVADO' ? s.atualizado_em : s.criado_em) }}
-                <span v-if="situacao === 'RETIRADO' && s.retirado_por" class="block text-xs text-gray-500">por {{ s.retirado_por }}</span>
+                <span v-if="situacao === 'RETIRADO' && s.retirado_por" class="block text-xs text-gray-500">por {{ nomeDe(s.retirado_por) }}</span>
                 <template v-if="situacao === 'NAO_RETIRADO'">
-                  <span class="block text-xs text-gray-500">Pedido no AGHU: {{ formatarDataAghu(s.pedido_aghu_em, '— (vale a abertura no SAP)') }}</span>
-                  <span class="block text-xs text-gray-500">Recebido no AGHU: {{ formatarDataAghu(s.recebido_aghu_em, '—') }}</span>
+                  <span class="block text-xs text-gray-500">Pedido no AGHU {{ formatarDataAghu(s.pedido_aghu_em, '— (vale a abertura no SAP)') }}</span>
+                  <span class="block text-xs text-gray-500">Recebido no AGHU {{ formatarDataAghu(s.recebido_aghu_em, '—') }}</span>
                 </template>
               </td>
-              <td v-if="situacao === 'TODAS'" class="px-3 py-3">Retirado por {{ s.retirado_por || '—' }}<br>Responsável atual: {{ s.responsavel || 'Sem atribuição registrada' }}</td>
-              <td v-if="situacao === 'RETIRADO' || situacao === 'TODAS'" class="px-3 py-3">
+              <td v-if="situacao === 'TODAS'" class="px-4 py-3">Retirado por {{ nomeDe(s.retirado_por) || '—' }}<span class="block text-xs text-gray-500">Responsável: {{ nomeDe(s.responsavel) || 'sem atribuição registrada' }}</span></td>
+              <td v-if="situacao === 'RETIRADO' || situacao === 'TODAS'" class="px-4 py-3">
                 {{ rotuloEtapa(s.etapa_atual) }}
                 <span v-if="situacao === 'TODAS'" class="block text-xs text-gray-500">{{ STATUS[s.status] ?? s.status }}</span>
               </td>
-              <td v-if="estacaoAutenticada" class="px-3 py-3 text-right">
-                <Button v-if="situacao === 'NAO_RETIRADO'" variant="primary" @click="pedirConfirmacao(s, 'retirar')">Confirmar retirada</Button>
-                <Button v-if="situacao === 'RETIRADO' && s.etapa_atual !== 'RECEPCAO'" variant="default" @click="pedirConfirmacao(s, 'desfazer')">Desfazer retirada</Button>
-                <Button v-if="situacao !== 'ARQUIVADO'" variant="default" @click="abrirHistorico(s)">Material e histórico</Button>
-                <Button v-else variant="default" @click="abrirArquivo(s.id)">Histórico e laudos</Button>
+              <td v-if="estacaoAutenticada" class="px-4 py-3">
+                <!-- Largura fixa: os botões ficam do mesmo tamanho em todas as linhas -->
+                <div class="ml-auto flex w-48 flex-col gap-2">
+                <Button v-if="situacao === 'NAO_RETIRADO' && !s.devolvida" variant="primary" class="w-full" @click="pedirConfirmacao(s, 'retirar')">Confirmar retirada</Button>
+                <Button v-if="situacao === 'RETIRADO' && s.etapa_atual !== 'RECEPCAO'" variant="default" class="w-full" @click="pedirConfirmacao(s, 'desfazer')">Desfazer retirada</Button>
+                <Button v-if="situacao !== 'ARQUIVADO'" :variant="s.devolvida ? 'primary' : 'default'" class="w-full" @click="abrirHistorico(s)">Ocorrências e histórico</Button>
+                <Button v-else variant="default" class="w-full" @click="abrirArquivo(s.id)">Histórico e laudos</Button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -155,43 +156,47 @@
       </div>
 
       <div class="flex items-center justify-between text-sm text-gray-600">
-        <span>{{ total }} solicitação(ões) · página {{ pagina }} de {{ totalPaginas }}</span>
+        <span>{{ total }} {{ total === 1 ? 'solicitação' : 'solicitações' }}, página {{ pagina }} de {{ totalPaginas }}</span>
         <div class="flex gap-2">
           <Button variant="default" :disabled="pagina <= 1 || carregando" @click="pesquisar(pagina - 1)">Anterior</Button>
           <Button variant="default" :disabled="pagina >= totalPaginas || carregando" @click="pesquisar(pagina + 1)">Próxima</Button>
         </div>
       </div>
 
-    <Modal :show="historicoId !== null" @close="historicoId = null">
-      <template #header>Histórico do exame</template>
-      <p v-if="erroMaterial" role="alert">{{ erroMaterial }}</p>
-      <ul class="mb-4 text-sm">
-        <li v-for="a in amostras" :key="a.amostra_aghu">{{ a.identificador }} · AGHU {{ a.id_aghu }} · {{ a.descricao || 'Sem descrição' }}</li>
+    <Modal :show="historicoId !== null" largura="xl" @close="fecharHistorico">
+      <template #header>
+        <span v-if="exameHistorico" class="font-mono">{{ exameHistorico.identificador_interno }}</span>
+        <span v-if="exameHistorico" class="ml-2 font-normal text-gray-600">{{ formatarNome(exameHistorico.paciente_nome) }}</span>
+      </template>
+      <p v-if="erroMaterial" class="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ erroMaterial }}</p>
+      <div v-if="amostras.length" class="mb-4 rounded-md border border-gray-200 text-sm">
+        <ul class="divide-y divide-gray-100">
+          <li v-for="a in amostras" :key="String(a.amostra_aghu)" class="flex gap-3 px-3 py-2">
+            <span class="font-mono font-semibold text-gray-900">{{ a.id_aghu ?? a.amostra_aghu }}</span>
+            <span class="text-gray-800">{{ a.descricao || 'Sem descrição no AGHU' }}</span>
+          </li>
+        </ul>
+      </div>
+      <ul v-if="cassetes.length" class="mb-4 text-sm text-gray-700" aria-label="Cassetes da macroscopia">
+        <li v-for="(c, i) in cassetes" :key="i">
+          Cassete {{ c.identificacao || 'sem identificação' }}<template v-if="c.amostra_aghu"> (amostra {{ c.amostra_aghu }})</template>: {{ c.descricao }}
+        </li>
       </ul>
-      <ul v-if="cassetes.length" class="mb-4 text-sm" aria-label="Cassetes da macroscopia">
-        <li v-for="(c, i) in cassetes" :key="i">Cassete {{ c.identificacao || 'sem identificação' }} · {{ c.descricao }}</li>
-      </ul>
-      <OcorrenciasExame v-if="historicoId && exameHistorico" :key="`${historicoId}-${revisaoHistorico}`" :numero="exameHistorico.solicitacao_aghu" @alterado="atualizarOcorrencia" />
-      <form v-if="acoesDoExame && (acoesDoExame.pode_retornar || acoesDoExame.destinos_encaminhamento.length)"
-        class="my-4 space-y-2 rounded border p-3 text-sm" @submit.prevent="confirmarMovimento">
-        <label class="block">Movimentação
-          <select v-model="destinoMovimento" required class="ml-2 rounded border p-2">
-            <option value="" disabled>Selecione a ação</option>
-            <option v-if="acoesDoExame.pode_retornar" value="RETORNO">Retornar à etapa de origem</option>
-            <option v-for="destino in acoesDoExame.destinos_encaminhamento" :key="destino" :value="destino">
-              Encaminhar para {{ rotuloEtapa(destino) }}
-            </option>
-          </select>
-        </label>
-        <label class="block">Motivo
-          <textarea v-model.trim="motivoMovimento" required maxlength="500" class="block w-full rounded border p-2"></textarea>
-        </label>
-        <Button type="submit" variant="primary" :loading="movimentando" :disabled="!destinoMovimento || !motivoMovimento">
-          Registrar movimentação
-        </Button>
-      </form>
-      <p v-if="avisoMovimento" role="status" class="my-2 text-sm">{{ avisoMovimento }}</p>
-      <LinhaDoTempo v-if="historicoId" :solicitacao-id="historicoId" :versao="revisaoHistorico" />
+      <OcorrenciasExame
+        v-if="historicoId && exameHistorico"
+        :solicitacao-id="historicoId"
+        :identificador="exameHistorico.identificador_interno"
+        :paciente-nome="exameHistorico.paciente_nome"
+        :numero-aghu="exameHistorico.solicitacao_aghu"
+        :urgente="exameHistorico.urgente"
+        :urgencia-origem="exameHistorico.urgencia_origem ?? null"
+        :urgencia-motivo="exameHistorico.urgencia_motivo ?? null"
+        @alterado="ocorrenciaRegistrada"
+      />
+      <template #footer>
+        <Button variant="default" @click="fecharHistorico">Fechar</Button>
+        <Button v-if="historicoId" variant="primary" @click="router.push({ name: 'Exame', params: { id: historicoId } })">Abrir exame</Button>
+      </template>
     </Modal>
     <!-- Abrir solicitação do AGHU (Recepção) -->
     <Modal :show="modalAghu" largura="xl" @close="fecharModalAghu">
@@ -225,7 +230,7 @@
         <form class="flex gap-2" @submit.prevent="consultarAghu">
           <input
             v-model="numeroAghu"
-            class="min-w-0 flex-1 rounded border p-2 font-mono"
+            class="min-w-0 flex-1 rounded-md border bg-white px-3 py-2 font-mono"
             inputmode="numeric"
             placeholder="Número da solicitação no AGHU"
             aria-label="Número da solicitação no AGHU"
@@ -236,14 +241,12 @@
         <p v-if="erroAghu" class="rounded bg-red-50 p-3 text-red-700" role="alert">{{ erroAghu }}</p>
 
         <template v-if="previa">
-          <OcorrenciasExame :key="previa.solicitacao_aghu" :numero="previa.solicitacao_aghu" @bloqueio="bloqueioTriagem = $event" @alterado="revisaoHistorico++" />
-          <LinhaDoTempo :recurso-triagem="String(previa.solicitacao_aghu)" :versao="revisaoHistorico" />
           <div class="grid grid-cols-2 gap-x-4 gap-y-1 rounded border border-gray-200 bg-gray-50 p-3 md:grid-cols-3">
             <p><span class="text-gray-500">Solicitação AGHU:</span> <span class="font-mono">{{ previa.solicitacao_aghu }}</span></p>
             <p>
               <span class="text-gray-500">Exame:</span>
               <strong>{{ previa.tipo_exame || (previa.tipos_exame.length ? previa.tipos_exame.join(' + ') : '—') }}</strong>
-              <span v-if="previa.urgente" class="ml-1 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold uppercase text-white">Urgente</span>
+              <span v-if="previa.urgente" class="selo-urgente ml-1">Urgente</span>
             </p>
             <p><span class="text-gray-500">Origem:</span> {{ previa.origem || '—' }}</p>
             <p><span class="text-gray-500">Unidade:</span> {{ previa.unidade || '—' }}</p>
@@ -282,7 +285,7 @@
             <div class="overflow-x-auto rounded border border-gray-200">
               <table class="w-full text-left">
                 <thead>
-                  <tr class="bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  <tr class="bg-gray-50 text-xs font-medium text-gray-500">
                     <th class="px-2 py-1">ID</th>
                     <th class="px-2 py-1">Código</th>
                     <th class="px-2 py-1">Exame</th>
@@ -320,7 +323,7 @@
       </div>
       <template #footer>
         <Button variant="default" @click="fecharModalAghu">Fechar</Button>
-        <Button v-if="!aberta" variant="primary" :disabled="bloqueioTriagem || !podeAceitar(previa, conferidos)" :loading="abrindo" @click="confirmarAbertura">
+        <Button v-if="!aberta" variant="primary" :disabled="!podeAceitar(previa, conferidos)" :loading="abrindo" @click="confirmarAbertura">
           Aceitar e abrir no SAP
         </Button>
       </template>
@@ -339,10 +342,10 @@
           Ela voltará para "Não retirados".
         </p>
         <label class="block">Login do profissional responsável
-          <input v-model.trim="credencial.username" type="text" autocomplete="off" class="mt-1 w-full rounded border px-2 py-1" />
+          <input v-model.trim="credencial.username" type="text" autocomplete="off" class="mt-1 w-full rounded-md border bg-white px-2 py-1 py-1" />
         </label>
         <label class="block">Senha institucional do responsável
-          <input v-model="credencial.password" type="password" autocomplete="off" class="mt-1 w-full rounded border px-2 py-1" />
+          <input v-model="credencial.password" type="password" autocomplete="off" class="mt-1 w-full rounded-md border bg-white px-2 py-1 py-1" />
         </label>
         <p class="text-xs text-gray-500">A retirada será atribuída a quem confirmar com a própria credencial, mesmo em estação de outra pessoa. A senha não será armazenada.</p>
       </div>
@@ -359,10 +362,10 @@
         <p class="text-xs text-gray-500">{{ arquivoDados.aviso }}</p>
         <p>Estado: <strong>{{ arquivoDados.estado }}</strong></p>
         <p v-if="arquivoDados.liberacao">Evento: {{ arquivoDados.liberacao.referencia }} · {{ formatarDataHora(arquivoDados.liberacao.liberado_em) }}</p>
-        <div v-for="(doc, i) in arquivoDados.documentos" :key="i" class="rounded border p-2">
+        <div v-for="(doc, i) in arquivoDados.documentos" :key="i" class="rounded-md border bg-white px-3 py-2">
           <p class="font-semibold">{{ rotuloEtapa(doc.fase) }} · {{ doc.tipo }}</p>
           <p class="whitespace-pre-wrap">{{ doc.conteudo }}</p>
-          <p class="text-xs text-gray-500">Validado por {{ doc.validado_por }} · {{ formatarDataHora(doc.validado_em) }}</p>
+          <p class="text-xs text-gray-500">Validado por {{ nomeDe(doc.validado_por) }} · {{ formatarDataHora(doc.validado_em) }}</p>
         </div>
         <LinhaDoTempo v-if="arquivoAberto" :solicitacao-id="arquivoAberto" />
       </div>
@@ -372,9 +375,11 @@
 </template>
 
 <script setup lang="ts">
+import { nomeDe } from '../services/nomes';
 import { computed, reactive, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import Button from '../components/Button.vue';
+import ListaAmostras from '../components/ListaAmostras.vue';
 import OcorrenciasExame from '../components/OcorrenciasExame.vue';
 import Modal from '../components/Modal.vue';
 import LinhaDoTempo from '../components/LinhaDoTempo.vue';
@@ -388,7 +393,7 @@ import { origemDaUrgencia } from '../services/urgencia';
 import type { PreviaAghu, SituacaoRetirada, SolicitacaoAberta, SolicitacaoExame } from '../services/solicitacoes';
 import {
   ITENS_CONFERENCIA, TIPOS_EXAME, abrirSolicitacao, consultarSolicitacaoAghu, datasDaEntrada, desfazerRetirada,
-  ETAPAS, consultarExame, movimentarExame, formatarDataAghu, formatarDataHora, listarSolicitacoes, marcarRetirado, mensagemErro, padraoCodigoInterno,
+  ETAPAS, consultarExame, formatarDataAghu, formatarDataHora, formatarNome, listarSolicitacoes, marcarRetirado, mensagemErro, padraoCodigoInterno,
   podeAbrir, podeAceitar, rotuloEtapa, textoPendencia,
 } from '../services/solicitacoes';
 
@@ -405,17 +410,12 @@ const STATUS: Readonly<Record<string, string>> = {
 const LIMITE = 20;
 
 const route = useRoute();
+const router = useRouter();
 const auth = useAuthStore();
 const situacao = computed(() => String(route.meta.situacao || 'NAO_RETIRADO'));
 // A ação pode ser iniciada de qualquer estação autenticada; o backend reautentica o profissional Recepção.
 const estacaoAutenticada = computed(() => auth.isAuthenticated);
-const colunas = computed(() => 7 + (situacao.value === 'TODAS' ? 2 : situacao.value === 'RETIRADO' ? 1 : 0) + (estacaoAutenticada.value ? 1 : 0));
-const descricaoAba = computed(() => situacao.value === 'TODAS' ? 'Localize o exame em qualquer etapa pelo código interno, número AGHU ou prontuário.' : situacao.value === 'RETIRADO'
-  ? 'Solicitações cujo material já saiu da recepção, da retirada mais recente para a mais antiga.'
-  : situacao.value === 'ARQUIVADO'
-    ? 'Solicitações arquivadas, da mais recente para a mais antiga. O registro oficial do laudo permanece no AGHU.'
-    : 'Solicitações recebidas cujo material ainda está na recepção. Urgências no topo; dentro de cada prioridade, da data da solicitação (pedido no AGHU) mais antiga para a mais recente.');
-
+const colunas = computed(() => 4 + (situacao.value === 'TODAS' ? 2 : situacao.value === 'RETIRADO' ? 1 : 0) + (estacaoAutenticada.value ? 1 : 0));
 const filtros = reactive({ busca: '', tipo_exame: '', de: '', ate: '', etapa: '', status: '' });
 const itens = ref<SolicitacaoExame[]>([]);
 const total = ref(0);
@@ -425,12 +425,10 @@ const erro = ref('');
 const aviso = ref('');
 const totalPaginas = computed(() => Math.max(1, Math.ceil(total.value / LIMITE)));
 const alerta = ref<Alerta | null>(null);
-/** Perfil pode marcar urgência (matriz da API) e o ambiente é de demonstração (dados fictícios). */
+/** Perfil pode marcar urgência (matriz da API). */
 const podeMarcarUrgencia = ref(false);
-const demonstracao = ref(false);
 consultarPermissoes().then((p) => {
   podeMarcarUrgencia.value = p.usuario.pode_marcar_urgencia;
-  demonstracao.value = p.simulacao_disponivel;
 }).catch(() => { podeMarcarUrgencia.value = false; });
 
 /** Depois de marcar/retirar a urgência: avisa e recarrega a página (a ordem da lista muda). */
@@ -450,48 +448,17 @@ const amostras = ref<SolicitacaoAberta['amostras']>([]);
 const cassetes = ref<NonNullable<SolicitacaoAberta['cassetes']>>([]);
 const erroMaterial = ref('');
 const exameHistorico = ref<SolicitacaoExame | null>(null);
-const revisaoHistorico = ref(0);
-const acoesDoExame = ref<SolicitacaoAberta['acoes']>();
-const destinoMovimento = ref('');
-const motivoMovimento = ref('');
-const movimentando = ref(false);
-const avisoMovimento = ref('');
-
-async function atualizarOcorrencia(): Promise<void> {
+/** Depois de registrar uma ocorrência (devolução, cancelamento, urgência): atualiza a lista e a linha aberta. */
+async function ocorrenciaRegistrada(): Promise<void> {
   const id = historicoId.value;
-  if (!id) return;
-  revisaoHistorico.value++;
-  try {
-    const exame = await consultarExame(id);
-    if (historicoId.value === id) acoesDoExame.value = exame.acoes;
-  } catch (e) {
-    if (historicoId.value === id) erroMaterial.value = mensagemErro(e);
-  }
   await pesquisar(pagina.value);
+  const atual = itens.value.find((i) => i.id === id);
+  if (atual && historicoId.value === id) exameHistorico.value = atual;
 }
 
-async function confirmarMovimento(): Promise<void> {
-  const id = historicoId.value;
-  if (!id || movimentando.value || !destinoMovimento.value || !motivoMovimento.value) return;
-  movimentando.value = true;
-  erroMaterial.value = '';
-  avisoMovimento.value = '';
-  try {
-    const destino = destinoMovimento.value === 'RETORNO' ? '' : destinoMovimento.value;
-    const exame = await movimentarExame(id, destino, motivoMovimento.value);
-    if (historicoId.value === id) {
-      acoesDoExame.value = exame.acoes;
-      destinoMovimento.value = '';
-      motivoMovimento.value = '';
-      avisoMovimento.value = 'Movimentação registrada.';
-      revisaoHistorico.value++;
-    }
-    await pesquisar(pagina.value);
-  } catch (e) {
-    if (historicoId.value === id) erroMaterial.value = mensagemErro(e);
-  } finally {
-    movimentando.value = false;
-  }
+function fecharHistorico(): void {
+  historicoId.value = null;
+  exameHistorico.value = null;
 }
 
 async function abrirHistorico(exame: SolicitacaoExame): Promise<void> {
@@ -500,15 +467,10 @@ async function abrirHistorico(exame: SolicitacaoExame): Promise<void> {
   historicoId.value = id;
   amostras.value = [];
   cassetes.value = [];
-  acoesDoExame.value = undefined;
-  destinoMovimento.value = '';
-  motivoMovimento.value = '';
-  avisoMovimento.value = '';
   erroMaterial.value = '';
   try {
     const data = await consultarExame(id);
     if (historicoId.value === id) {
-      acoesDoExame.value = data.acoes;
       amostras.value = data.amostras;
       cassetes.value = data.cassetes || [];
     }
@@ -598,7 +560,6 @@ async function confirmar(): Promise<void> {
 // --- Abrir solicitação do AGHU (Recepção) ---------------------------------
 const modalAghu = ref(false);
 const numeroAghu = ref('');
-const bloqueioTriagem = ref(true);
 const previa = ref<PreviaAghu | null>(null);
 const erroAghu = ref('');
 const consultando = ref(false);
@@ -620,7 +581,6 @@ function abrirModalAghu(): void {
   erro.value = '';
   numeroAghu.value = '';
   previa.value = null;
-  bloqueioTriagem.value = true;
   aberta.value = null;
   limparConferencia();
   erroAghu.value = '';
@@ -640,7 +600,6 @@ async function consultarAghu(): Promise<void> {
   const requisicao = ++requisicaoAghu;
   const numero = numeroAghu.value.trim();
   previa.value = null;
-  bloqueioTriagem.value = true;
   limparConferencia();
   erroAghu.value = '';
   if (!/^\d+$/.test(numero)) {
@@ -661,7 +620,7 @@ async function consultarAghu(): Promise<void> {
 
 /** Aceite: abre a solicitação no SAP (uma vez só) e mostra o código interno gerado e os IDs das amostras. */
 async function confirmarAbertura(): Promise<void> {
-  if (!previa.value || bloqueioTriagem.value || !podeAceitar(previa.value, conferidos) || abrindo.value || aberta.value) return;
+  if (!previa.value || !podeAceitar(previa.value, conferidos) || abrindo.value || aberta.value) return;
   abrindo.value = true;
   erroAghu.value = '';
   try {

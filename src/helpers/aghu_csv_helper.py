@@ -24,6 +24,7 @@ Regras (fail closed, ``docs/REFINO_POS_AVALIACAO.md``):
 Os mapeamentos abaixo ainda **precisam ser validados pela Chefia do UACAP e pelo DBA/SETISD**
 (ponto de decisão 1 e item 1 da seção 9 do REFINO). Mudá-los não exige mudar o código.
 """
+import json
 import re
 from datetime import datetime
 from typing import Any, Dict, Iterable, List, Optional
@@ -132,6 +133,13 @@ def identificar_amostras(
         }
         for amostra in amostras
     ]
+
+
+def amostras_da_lista(linha: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Amostras de uma linha de lista (coluna ``amostras_json`` do SQL), com o ID do AGHU e o rótulo no SAP."""
+    bruto = linha.get("amostras_json")
+    amostras = [a for a in (json.loads(bruto) if bruto else []) if a and a.get("amostra_aghu") is not None]
+    return identificar_amostras(linha, sorted(amostras, key=lambda a: str(a["amostra_aghu"]).zfill(6)))
 
 
 def colunas_ausentes(colunas: Optional[Iterable[str]]) -> List[str]:
