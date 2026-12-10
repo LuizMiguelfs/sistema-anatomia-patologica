@@ -7,22 +7,35 @@ requisitos e casos de uso) está em [`docs/especificacao/`](docs/especificacao/R
 ## O que o SAP faz hoje (v1.2.0, MVP)
 
 - **Solicitações de Exames:** as solicitações recebidas no AGHU aparecem em *Não retirados*
-  (urgentes no topo) e, depois que a Recepção marca a retirada, em *Retirados*. Busca por
-  prontuário, código do exame ou da amostra, com filtros de etapa e status em *Localizar exame*.
-  Em *Material e histórico*, o perfil responsável pode encaminhar ou retornar o exame nas transições cadastradas.
+  (urgentes no topo) e, depois que a Recepção marca a retirada, em *Retirados*; as encerradas ficam
+  em *Arquivados*. Cada solicitação mostra suas amostras, a origem e a unidade solicitante. Busca por
+  prontuário, código do exame ou da amostra, com filtros de etapa e status, em *Localizar exame*.
+- **Tela do exame:** dados da solicitação, linha do tempo das fases e o formulário da fase atual. O
+  perfil responsável encaminha ou retorna o exame nas transições cadastradas e pode pedir IHQ.
+- **Ocorrências e histórico:** botão da tela do exame. *Registrar ocorrência* pergunta se é não
+  conformidade (motivos padronizados ou "Outro") ou só um registro em texto. A não conformidade só
+  cabe enquanto nenhuma fase gravou informação do exame. Também há devolução para correção (antes da
+  retirada), cancelamento e o histórico de tudo o que foi feito, por quem e quando.
 - **Fases do setor:** uma fila e um formulário por fase (Macroscopia, Congelação, Processamento
-  Técnico, IHQ, Microscopia, Revisão de Lâmina). *Salvar* guarda um rascunho; *Concluído* exige
-  os campos obrigatórios e envia a solicitação para a próxima fase. Todos os perfis veem tudo;
-  só o perfil responsável edita. Os campos ainda são provisórios.
-- **Histórico:** cada solicitação mostra o que foi feito, por quem e quando (trilha de auditoria).
+  Técnico, IHQ, Microscopia, Revisão de Lâmina). *Salvar* guarda um rascunho; *Concluído* exige os
+  campos obrigatórios e envia a solicitação para a próxima fase. O responsável é escolhido numa lista
+  (*Assumir* / *Substituir*), e a Macroscopia tem *Distribuir igualmente*.
+- **Macroscopia e Processamento Técnico:** cassetes por amostra, com letras em sequência na
+  solicitação (A, B, C…) e fragmentos de 1 a 10 ou "vários"; descrição macroscópica em cards por
+  amostra, com máscaras (lista provisória); no Processamento, uma lâmina HE por cassete e lâminas
+  extras com coloração especial.
+- **Perfis:** cada perfil vê só as abas da sua parte do setor, além de Início, Solicitações de exames
+  e Configurações (a Chefia vê todas). As pessoas aparecem pelo nome, não pelo login de rede, e cada
+  uma troca o próprio nome em *Configurações*. Login e senha são os da rede do hospital (AD).
 - **Confirmação de retirada (T04):** o profissional informa sua própria credencial; o SAP registra separadamente quem realizou a retirada e a sessão da estação.
 - **Revisão e arquivo (T08):** rascunho, validação clínica, liberação fictícia no ambiente de demonstração e consulta de arquivados com histórico. O SAP não emite nem importa laudo oficial do AGHU.
 - **Início:** retrato das filas (não retiradas, pendentes e urgentes por fase, aguardando o
   patologista) e indicadores que contam só o que o fluxo registra.
 - **Dados do AGHU são somente leitura** (RN-01): o SAP nunca cria nem edita uma solicitação do AGHU.
 
-Ainda não estão prontos: formulários clínicos definitivos, algumas rotas de retorno e envio externo,
-integração operacional com o AGHU real e importação do laudo oficial. A liberação exibida no modo de
+Ainda não estão prontos: listas oficiais de máscaras e colorações (e seu cadastro em *Configurações*),
+o caminho próprio da Citologia (CG/CCV), algumas rotas de retorno e envio externo, integração
+operacional com o AGHU real e importação do laudo oficial. A liberação exibida no modo de
 demonstração é fictícia e não equivale à homologação do hospital. As decisões técnicas sobre o AGHU estão em
 [`docs/REFINO_POS_AVALIACAO.md`](docs/REFINO_POS_AVALIACAO.md).
 
@@ -30,17 +43,19 @@ demonstração é fictícia e não equivale à homologação do hospital. As dec
 
 No `.env` (copiado de `.env.example`), em desenvolvimento: `ENV=development`,
 `AGHU_PROVIDER_TYPE=SIMULADO`, `AUTH_ALLOW_MOCK=true`, uma senha em `MOCK_AUTH_PASSWORD` e
-`MOCK_AUTH_USERS=demo.recepcao,demo.residente,demo.patologista,demo.laboratorio,demo.chefia`.
+`MOCK_AUTH_USERS=demo.recepcao,demo.residente,demo.residente2,demo.residente3,demo.patologista,demo.laboratorio,demo.chefia`.
 
 ```bash
 uv run alembic upgrade head
-uv run python -m scripts.seed_mvp --confirm   # recusa banco que já tem solicitações
+uv run python -m scripts.seed_mvp --confirm   # 80 solicitações fictícias; recusa banco que já tem solicitações
 cd frontend && npm run build && cd ..
 uv run uvicorn src.main:app --port 8000
 ```
 
-Entre em `http://localhost:8000` com um dos usuários `demo.*` (um por perfil) e a senha do
-`MOCK_AUTH_PASSWORD`. Nunca use dados reais de pacientes fora do ambiente do hospital.
+Entre em `http://localhost:8000` com um dos usuários `demo.*` e a senha do `MOCK_AUTH_PASSWORD`:
+`demo.recepcao`, `demo.residente` (e os residentes extras `demo.residente2` e `demo.residente3`),
+`demo.patologista`, `demo.laboratorio` e `demo.chefia`. Nunca use dados reais de pacientes fora do
+ambiente do hospital.
 
 ### Usar o CSV do AGHU (`vw_solicitacao`)
 
@@ -118,7 +133,7 @@ Framework-SETISD-HC-UFPE/
 │   │   ├── router/       # Roteamento e guards de autenticação
 │   │   ├── services/     # Cliente HTTP Axios com interceptadores de token
 │   │   ├── stores/       # Gerenciamento de estado Pinia (auth, ui)
-│   │   └── views/        # Telas (Início, Solicitações, Fase, Configurações, Login)
+│   │   └── views/        # Telas (Início, Solicitações, Exame, Fase, Revisões, Configurações, Login)
 │   └── package.json      # Dependências do frontend (Node.js)
 ├── src/                  # Backend em Python FastAPI
 │   ├── auth/             # Módulos de autenticação AD, JWT e Mock
