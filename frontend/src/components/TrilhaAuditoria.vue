@@ -73,7 +73,7 @@
         <!-- Comparação campo a campo quando antes/depois são objetos -->
         <div v-if="comparacao.length" class="overflow-x-auto border border-gray-200 rounded-lg">
           <table class="w-full text-xs">
-            <thead class="bg-gray-50 text-gray-500 uppercase">
+            <thead class="bg-gray-50 font-medium text-gray-500">
               <tr><th class="px-3 py-2 text-left">Campo</th><th class="px-3 py-2 text-left">Antes</th><th class="px-3 py-2 text-left">Depois</th></tr>
             </thead>
             <tbody class="divide-y divide-gray-100">

@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "@heroicons/vue": "^2.0.18",
     "@vee-validate/zod": "^4.15.1",
     "axios": "^1.13.2",

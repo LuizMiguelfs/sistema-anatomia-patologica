@@ -2,10 +2,10 @@
   <button
     :class="[buttonClass, { 'cursor-not-allowed': loading }]"
     :disabled="loading || disabled"
-    class="flex items-center justify-center font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline transition duration-300 ease-in-out"
+    class="inline-flex min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors duration-150"
   >
 
-    <span v-if="$slots.icon" class="mr-2">
+    <span v-if="$slots.icon" class="-ml-0.5 flex">
       <slot name="icon"></slot>
     </span>
     <slot></slot>
@@ -30,25 +30,25 @@ const props = defineProps({
   },
 });
 
+/**
+ * Duas famílias: cheio em tinta de hematoxilina para a ação principal da tela (primary, success)
+ * e contorno neutro para as demais (info, default). warning e danger ficam para o que pede cuidado.
+ */
 const buttonClass = computed(() => {
   if (props.disabled || props.loading) {
-    return 'bg-paper-disabled text-gray-500';
+    return 'border border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed';
   }
   switch (props.variant) {
     case 'primary':
-      return 'bg-paper-primary hover:bg-paper-primary-hover text-white';
-    case 'info':
-      return 'bg-paper-info hover:bg-paper-info-hover text-white';
     case 'success':
-      return 'bg-paper-success hover:bg-paper-success-hover text-white';
+      return 'border border-blue-800 bg-blue-800 text-white hover:bg-blue-900 hover:border-blue-900';
     case 'warning':
-      return 'bg-paper-warning hover:bg-paper-warning-hover text-white';
+      return 'border border-amber-300 bg-white text-amber-800 hover:bg-amber-50';
     case 'danger':
-      return 'bg-paper-danger hover:bg-paper-danger-hover text-white';
+      return 'border border-red-600 bg-red-600 text-white hover:bg-red-700 hover:border-red-700';
+    case 'info':
     default:
-      return 'bg-paper-default hover:bg-paper-default-hover text-white';
+      return 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50 hover:border-gray-400';
   }
 });
-
-
 </script>

@@ -4,7 +4,7 @@ Este é o ÚNICO lugar onde você precisa alterar o número da versão ou nome d
 """
 
 VERSION = "1.2.0"
-APP_NAME = "SAP — Gestão Digital da Anatomia Patológica"
-SYSTEM_TITLE = "Gestão Digital da Anatomia Patológica"
+APP_NAME = "SAP — Sistema de Anatomia Patológica"
+SYSTEM_TITLE = "Sistema de Anatomia Patológica"
 ORGANIZATION = "Hospital das Clínicas da UFPE (HC-UFPE / EBSERH)"
 DEPARTMENT = "Setor de Tecnologia da Informação e Saúde Digital — SETISD"
