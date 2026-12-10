@@ -127,10 +127,10 @@ def _ate_revisao(client: TestClient, sid: int):
     base = f"/api/fases/MACROSCOPIA/solicitacoes/{sid}/concluir"
     r = client.post(base, headers=RES, json={"dados": {
         "descricao_macroscopica": "Descrição fictícia", "cassetes": [
-            {"identificacao": "A1", "descricao": "Fragmento", "fragmentos": 1, "fragmentos_varios": False}], "laudo_macroscopico": "Macroscopia fictícia"}})
+            {"identificacao": "A1", "descricao": "Fragmento", "fragmentos": 1, "fragmentos_varios": False}]}})
     assert r.status_code == 200, r.text
     r = client.post(f"/api/fases/PROCESSAMENTO/solicitacoes/{sid}/concluir", headers=LAB, json={"dados": {
-        "inicio": "Histotécnico", "qtd_blocos": 1, "qtd_laminas": 1}})
+        "laminas": [{"cassete": "A", "coloracao": "HE"}]}})
     assert r.status_code == 200, r.text
     r = client.put(f"/api/fases/MICROSCOPIA/solicitacoes/{sid}", headers=RES,
                    json={"dados": {"pre_laudo": "Pré-laudo fictício"}})

@@ -40,6 +40,7 @@ def _h(username: str, role: str) -> Dict[str, str]:
 
 REC, RES, PAT = _h("ana.recepcao", "RECEPCAO"), _h("caio.res", "RESIDENTE"), _h("dora.pat", "PRECEPTORIA")
 LAB = _h("bia.lab", "LABORATORIO")
+CHE = _h("eva.chefia", "CHEFIA")  # vê todas as filas
 
 
 @pytest.fixture
@@ -54,7 +55,7 @@ def api(tmp_path, monkeypatch):
         with TestClient(app) as client:
             with sqlite3.connect(db) as conn:
                 for user, role in (("ana.recepcao", "RECEPCAO"), ("caio.res", "RESIDENTE"), ("dora.pat", "PRECEPTORIA"),
-                                   ("bia.lab", "LABORATORIO")):
+                                   ("bia.lab", "LABORATORIO"), ("eva.chefia", "CHEFIA")):
                     conn.execute("INSERT INTO authorized_users (username, role, active, created_at) VALUES (?, ?, 1, ?)",
                                  (user, role, datetime.now(timezone.utc).isoformat()))
             ids = {}
@@ -82,7 +83,7 @@ def _confere_com_as_telas(client, filas) -> None:
     nao_retiradas = client.get("/api/solicitacoes", params={"situacao": "NAO_RETIRADO"}, headers=REC).json()
     assert filas["nao_retiradas"] == nao_retiradas["total"]
     for fase in filas["fases"]:
-        fila = client.get(f"/api/fases/{fase['etapa']}/fila", headers=PAT).json()["items"]
+        fila = client.get(f"/api/fases/{fase['etapa']}/fila", headers=CHE).json()["items"]
         pendentes = [i for i in fila if i["pendente"]]
         assert fase["pendentes"] == len(pendentes), fase["etapa"]
         assert fase["urgentes"] == len([i for i in pendentes if i["urgente"]]), fase["etapa"]
@@ -145,10 +146,9 @@ def test_indicadores_contam_so_o_que_o_fluxo_registra(api):
     macro = {
         "descricao_macroscopica": "x",
         "cassetes": [{"identificacao": "A1", "descricao": "Fragmento", "fragmentos": 1, "fragmentos_varios": False}],
-        "laudo_macroscopico": "x",
     }
     assert client.post(f"/api/fases/MACROSCOPIA/solicitacoes/{sid}/concluir", json={"dados": macro}, headers=RES).status_code == 200
-    proc = {"inicio": "Histotécnico", "qtd_blocos": 1, "qtd_laminas": 2}
+    proc = {"laminas": [{"cassete": "A", "coloracao": "HE"}]}
     assert client.post(f"/api/fases/PROCESSAMENTO/solicitacoes/{sid}/concluir", json={"dados": proc}, headers=LAB).status_code == 200
 
     def resumo():
@@ -157,16 +157,16 @@ def test_indicadores_contam_so_o_que_o_fluxo_registra(api):
         return r.json()
 
     assert resumo()["operacional"]["aguardando_complementacao"] == 0
-    # Na Microscopia, o patologista pede IHQ: a solicitação fica aguardando o processamento complementar.
+    # Na Microscopia, o patologista pede IHQ (em paralelo): a solicitação aguarda o processamento complementar.
     r = client.post(f"/api/solicitacoes/{sid}/encaminhar", json={"destino": "IHQ", "motivo": "Painel de IHQ"}, headers=PAT)
     assert r.status_code == 200, r.text
     dados = resumo()
     assert dados["operacional"]["aguardando_complementacao"] == 1
     assert {f["etapa"]: f for f in dados["filas"]["fases"]}["IHQ"]["pendentes"] == 1
 
-    # O laboratório conclui a IHQ: a solicitação volta à Microscopia e deixa de aguardar.
+    # O residente conclui a IHQ: a solicitação, que seguiu na Microscopia, deixa de aguardar.
     ihq = {"marcadores": "CK7", "qtd_laminas": 1, "resultado": "Resultado fictício"}
-    r = client.post(f"/api/fases/IHQ/solicitacoes/{sid}/concluir", json={"dados": ihq}, headers=LAB)
+    r = client.post(f"/api/fases/IHQ/solicitacoes/{sid}/concluir", json={"dados": ihq}, headers=RES)
     assert r.status_code == 200, r.text
     dados = resumo()
     assert dados["operacional"]["aguardando_complementacao"] == 0
