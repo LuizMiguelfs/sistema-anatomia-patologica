@@ -6,13 +6,19 @@ este arquivo basta, porque backend e frontend leem as definições daqui (RNF011
 
 Matriz de perfis (decidida com a equipe):
 * Recepção marca o material como retirado (fora deste arquivo).
-* Macroscopia: Residentes.
+* Macroscopia: Residentes e técnicos (Laboratório): o material é dividido entre as nove pessoas
+  da macro (reunião de 18/11).
 * Congelação, Microscopia e Revisão de Lâmina: Residentes preenchem; o patologista
   (Preceptoria) revisa, valida e conclui.
-* Processamento Técnico e IHQ: Laboratório / Técnicos.
+* Processamento Técnico: Laboratório / Técnicos.
+* IHQ: Residentes e patologistas (Preceptoria) preenchem e concluem, até o setor definir a equipe.
+  Pedida na Microscopia, a IHQ corre em paralelo: a solicitação continua na Microscopia.
 * Chefia e os demais perfis apenas visualizam.
 """
 from typing import Any, Dict, List
+
+from .coloracoes import COLORACOES
+from .mascaras_macro import MASCARAS
 
 PERFIL_RECEPCAO = "RECEPCAO"
 PERFIL_LABORATORIO = "LABORATORIO"
@@ -30,11 +36,13 @@ _OBSERVACOES: Dict[str, Any] = {
 FASES: List[Dict[str, Any]] = [
     {
         "etapa": "MACROSCOPIA", "rotulo": "Macroscopia", "grupo": "PRE_ANALITICA",
-        "salvar": [PERFIL_RESIDENTE], "concluir": [PERFIL_RESIDENTE],
+        "salvar": [PERFIL_RESIDENTE, PERFIL_LABORATORIO], "concluir": [PERFIL_RESIDENTE, PERFIL_LABORATORIO],
         "campos": [
-            {"nome": "descricao_macroscopica", "rotulo": "Descrição macroscópica", "tipo": "texto_longo", "obrigatorio": True},
-            {"nome": "cassetes", "rotulo": "Cassetes por amostra", "tipo": "cassetes", "obrigatorio": True},
-            {"nome": "laudo_macroscopico", "rotulo": "Laudo macroscópico", "tipo": "texto_longo", "obrigatorio": True},
+            # O laudo macro é a descrição + os cassetes (sem campo de laudo à parte; reunião de 18/11).
+            {"nome": "cassetes", "rotulo": "Cassetes", "tipo": "cassetes", "obrigatorio": True},
+            # Um card por amostra, com a máscara do material: só o que muda é digitado (HC5 RF015).
+            {"nome": "descricao_macroscopica", "rotulo": "Descrição macroscópica", "tipo": "descricao_amostras",
+             "obrigatorio": True, "mascaras": MASCARAS},
             _OBSERVACOES,
         ],
     },
@@ -52,21 +60,21 @@ FASES: List[Dict[str, Any]] = [
         "etapa": "PROCESSAMENTO", "rotulo": "Processamento Técnico", "grupo": "PRE_ANALITICA",
         "salvar": [PERFIL_LABORATORIO], "concluir": [PERFIL_LABORATORIO],
         "campos": [
-            {"nome": "inicio", "rotulo": "Início do processamento", "tipo": "opcao", "obrigatorio": True,
-             "opcoes": ["Histotécnico", "Preparo manual"], "tipos_exame": ["HP"]},
             {"nome": "material_liquido", "rotulo": "Material líquido?", "tipo": "sim_nao", "obrigatorio": True,
              "tipos_exame": ["CG", "CCV"]},
             {"nome": "cell_block", "rotulo": "Tem fragmento (cell-block)?", "tipo": "sim_nao", "obrigatorio": False,
              "tipos_exame": ["CG", "CCV"]},
-            {"nome": "qtd_blocos", "rotulo": "Nº de blocos", "tipo": "numero", "obrigatorio": True, "tipos_exame": ["HP"]},
-            {"nome": "qtd_laminas", "rotulo": "Nº de lâminas", "tipo": "numero", "obrigatorio": True},
-            {"nome": "coloracao", "rotulo": "Coloração", "tipo": "texto", "obrigatorio": False},
+            # HP: os cassetes vêm da macro; uma lâmina HE por cassete e as especiais acrescentadas aqui.
+            {"nome": "laminas", "rotulo": "Lâminas", "tipo": "laminas", "obrigatorio": True, "tipos_exame": ["HP"],
+             "coloracoes": COLORACOES},
+            {"nome": "qtd_laminas", "rotulo": "Nº de lâminas", "tipo": "numero", "obrigatorio": True, "tipos_exame": ["CG", "CCV"]},
+            {"nome": "coloracao", "rotulo": "Coloração", "tipo": "texto", "obrigatorio": False, "tipos_exame": ["CG", "CCV"]},
             _OBSERVACOES,
         ],
     },
     {
         "etapa": "IHQ", "rotulo": "IHQ", "grupo": "PRE_ANALITICA",
-        "salvar": [PERFIL_LABORATORIO], "concluir": [PERFIL_LABORATORIO],
+        "salvar": [PERFIL_RESIDENTE, PERFIL_PRECEPTORIA], "concluir": [PERFIL_RESIDENTE, PERFIL_PRECEPTORIA],
         "campos": [
             {"nome": "marcadores", "rotulo": "Marcadores (anticorpos)", "tipo": "texto", "obrigatorio": True},
             {"nome": "qtd_laminas", "rotulo": "Nº de lâminas", "tipo": "numero", "obrigatorio": True},
@@ -98,6 +106,10 @@ FASES: List[Dict[str, Any]] = [
 ]
 
 FASES_POR_ETAPA: Dict[str, Dict[str, Any]] = {f["etapa"]: f for f in FASES}
+
+#: Fase que corre em paralelo quando pedida a partir de outra (a Microscopia pede IHQ e segue com
+#: o exame): a solicitação fica nas duas filas até a IHQ ser concluída.
+ETAPA_IHQ = "IHQ"
 
 #: Fases em que o residente escreve um pré-laudo e o patologista valida e conclui. O valor é o
 #: campo do residente: preenchido num rascunho = a solicitação aguarda o patologista (painel).

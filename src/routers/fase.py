@@ -6,7 +6,7 @@ delega ao Controller. Protegido por padrão (Default-Private Router Pattern).
 from typing import Any, Dict, List, Optional, Union
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..auth.auth import auth_handler
 from ..controllers import fase_controller
@@ -27,6 +27,14 @@ class FormularioIn(BaseModel):
     dados: Dict[str, ValorCampo] = Field(default_factory=dict)
 
 
+class AmostraLista(BaseModel):
+    """Amostra numa linha de fila: número no AGHU (<solicitação>-<n>), rótulo no SAP e descrição."""
+    amostra_aghu: NumeroAghu
+    descricao: Optional[str] = None
+    id_aghu: str
+    identificador: str
+
+
 class ItemFila(BaseModel):
     """Solicitação na fila da fase (pendente ou concluída recente)."""
     id: int
@@ -37,7 +45,7 @@ class ItemFila(BaseModel):
     tipo_exame: str
     etapa_atual: str
     urgente: bool
-    urgencia_origem: Optional[str] = None  # TIPO_EXAME (Congelação), AGHU ou MANUAL
+    urgencia_origem: Optional[str] = None  # TIPO_EXAME (Congelação) ou MANUAL (marcada no SAP)
     urgencia_motivo: Optional[str] = None
     pendente: bool
     situacao_fase: Optional[str] = None
@@ -52,6 +60,10 @@ class ItemFila(BaseModel):
     responsavel: Optional[str] = None
     qtd_amostras: int
     descricao_amostras: Optional[str] = None
+    amostras: List[AmostraLista] = Field(default_factory=list)
+    status: Optional[str] = None
+    aguardando_validacao: bool = False  # pré-laudo salvo, esperando o patologista validar e concluir
+    aguardando_liberacao: bool = False  # concluída nesta fase, esperando a liberação do laudo ou o arquivamento
 
 
 class AlertaUrgencia(BaseModel):
@@ -88,10 +100,12 @@ async def fila(
     busca: Optional[str] = Query(None, max_length=40, description="Prontuário, código AGHU ou código interno"),
     pagina: int = Query(1, ge=1),
     limite: int = Query(50, ge=1, le=100),
+    usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
     provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider),
 ) -> Dict[str, Any]:
-    """Pendentes da fase e concluídas recentes ainda editáveis."""
-    return await fase_controller.listar_fila(etapa, {"tipo_exame": tipo_exame, "busca": busca, "responsavel": responsavel}, pagina, limite, provider)
+    """Pendentes da fase e concluídas recentes ainda editáveis (só nas filas do perfil)."""
+    return await fase_controller.listar_fila(etapa, {"tipo_exame": tipo_exame, "busca": busca, "responsavel": responsavel},
+                                             pagina, limite, provider, usuario)
 
 
 @router.get("/{etapa}/solicitacoes/{solicitacao_id}")
@@ -134,6 +148,48 @@ async def concluir(
 class AtribuicaoIn(BaseModel):
     """Login local do responsável pela macroscopia."""
     login: str = Field(min_length=1, max_length=128)
+
+
+class Profissional(BaseModel):
+    """Quem pode ficar responsável pelos exames da fase."""
+    login: str
+    nome: str
+    perfil: str
+
+
+@router.get("/{etapa}/responsaveis", response_model=List[Profissional])
+async def responsaveis(etapa: str, usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
+                       provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider)) -> List[Dict[str, Any]]:
+    """Usuários ativos dos perfis que editam a fase, para escolher o responsável na fila."""
+    return await fase_controller.profissionais_da_fase(etapa, usuario, provider)
+
+
+class DistribuicaoIn(BaseModel):
+    """Profissionais que entram na divisão (todos os ativos da fase, se omitido)."""
+    model_config = ConfigDict(extra="forbid")
+    logins: Optional[List[str]] = Field(default=None, max_length=100)
+    simular: bool = False  # só a prévia: quanto cada um receberia, sem gravar
+
+
+class ResultadoPorResponsavel(BaseModel):
+    login: str
+    nome: str
+    recebidos: int
+    pendentes: int
+
+
+class ResultadoDistribuicao(BaseModel):
+    distribuidos: int
+    por_responsavel: List[ResultadoPorResponsavel]
+
+
+@router.post("/{etapa}/distribuicao", response_model=ResultadoDistribuicao)
+async def distribuir(etapa: str, corpo: DistribuicaoIn, request: Request,
+                     usuario: Dict[str, Any] = Depends(auth_handler.decode_token),
+                     provider: SolicitacaoProviderInterface = Depends(get_solicitacao_provider)) -> Dict[str, Any]:
+    """Divide igualmente os pendentes sem responsável da Macroscopia entre os profissionais escolhidos."""
+    return await fase_controller.distribuir_igualmente(etapa, corpo.logins, usuario, _ip(request), provider,
+                                                       corpo.simular)
 
 
 @router.put("/{etapa}/solicitacoes/{solicitacao_id}/responsavel", status_code=204)

@@ -1,140 +1,82 @@
-"""Testes das regras de cassetes e do laudo macroscópico consolidado."""
+"""Regras puras da macroscopia por amostra e cassete (reunião de 18/11)."""
+import pytest
+
 from src.helpers.macroscopia_cassetes import (
-    amostras_com_codigo, montar_laudo_macroscopico, normalizar_cassetes, validar_cassetes,
-    validar_dados_macroscopia,
+    laudo_macroscopico, letra, letrar, montar_laudo_macroscopico, normalizar_cassetes, validar_cassetes,
 )
 
-AMOSTRAS = [{"codigo": "A", "descricao": "Útero"}, {"codigo": "B", "descricao": "Linfonodos"}]
+AMOSTRAS = [{"amostra_aghu": 2, "descricao": "Linfonodos"}, {"amostra_aghu": 1, "descricao": "Útero"}]
 
 
-def cas(ident, desc="Fragmento", frag=1, varios=False):
-    return {"identificacao": ident, "descricao": desc, "fragmentos": None if varios else frag, "fragmentos_varios": varios}
+def cas(amostra, desc="Fragmento", frag=1, varios=False):
+    return {"amostra_aghu": amostra, "descricao": desc, "fragmentos": None if varios else frag, "fragmentos_varios": varios}
 
 
-def campos(erros):
-    return {(e["identificacao"], e["campo"]) for e in erros}
+def test_letras_seguem_na_solicitacao_inteira_na_ordem_das_amostras():
+    # Amostra 1 com dois cassetes (A, B): a amostra 2 começa em C, mesmo cadastrada antes.
+    lista = letrar([cas("2", "linfonodo"), cas("1", "colo"), cas("1", "corpo")], AMOSTRAS)
+    assert [(c["identificacao"], c["amostra_aghu"], c["descricao"]) for c in lista] == [
+        ("A", "1", "colo"), ("B", "1", "corpo"), ("C", "2", "linfonodo")]
 
 
-def test_sequencia_valida_com_varias_amostras():
-    cassetes = [cas("A1"), cas("B1", frag=3), cas("B2", varios=True)]
-    assert validar_cassetes(AMOSTRAS, cassetes) == []
+def test_letras_depois_do_z():
+    assert [letra(i) for i in (0, 25, 26, 27)] == ["A", "Z", "AA", "AB"]
 
 
-def test_aceita_minusculas_e_ordem_embaralhada():
-    assert validar_cassetes(AMOSTRAS, [cas("b2"), cas(" a1 "), cas("B1")]) == []
+def test_rascunho_antigo_a1_b2_vira_o_padrao_novo():
+    antigos = [{"identificacao": "B1", "descricao": "x", "fragmentos": 1, "fragmentos_varios": False},
+               {"identificacao": "A2", "descricao": "y", "fragmentos": 1, "fragmentos_varios": False},
+               {"identificacao": "A1", "descricao": "z", "fragmentos": 1, "fragmentos_varios": False}]
+    lista = letrar(antigos, AMOSTRAS)
+    assert [(c["identificacao"], c["amostra_aghu"], c["descricao"]) for c in lista] == [
+        ("A", "1", "y"), ("B", "1", "z"), ("C", "2", "x")]
 
 
-def test_sequencia_com_lacuna_e_repeticao():
-    erros = validar_cassetes(AMOSTRAS, [cas("A1"), cas("B1"), cas("B3")])
-    assert ("B2", "sequencia") in campos(erros)
-    erros = validar_cassetes(AMOSTRAS, [cas("A1"), cas("A1"), cas("B1")])
-    assert ("A1", "identificacao") in campos(erros)
+def test_normalizar_fragmentos_de_1_a_10_ou_varios():
+    assert normalizar_cassetes([cas("1", frag="3")])[0]["fragmentos"] == 3
+    assert normalizar_cassetes([{**cas("1", varios=True), "fragmentos": 5}])[0]["fragmentos"] is None
+    for invalido in (0, 11, "abc", -1):
+        with pytest.raises(ValueError):
+            normalizar_cassetes([cas("1", frag=invalido)])
 
 
-def test_sequencia_precisa_comecar_em_1():
-    assert ("B1", "sequencia") in campos(validar_cassetes(AMOSTRAS, [cas("A1"), cas("B2")]))
-    assert ("B0", "identificacao") in campos(validar_cassetes(AMOSTRAS, [cas("A1"), cas("B0")]))
+def test_macro_nao_guarda_coloracao():
+    """A coloração especial é das lâminas, no Processamento Técnico."""
+    assert "coloracoes" not in normalizar_cassetes([{**cas("1"), "coloracoes": ["GI"]}])[0]
+    assert "coloracoes" not in letrar([{**cas("1"), "coloracoes": ["GI"]}], AMOSTRAS)[0]
 
 
-def test_identificacao_invalida_e_amostra_inexistente():
-    erros = validar_cassetes(AMOSTRAS, [cas("A1"), cas("B1"), cas("X1"), cas("1B"), cas("")])
-    assert ("X1", "identificacao") in campos(erros)
-    assert ("1B", "identificacao") in campos(erros)
-    assert (None, "identificacao") in campos(erros)
+def test_normalizar_formato_invalido():
+    for invalido in ("A1", [1]):
+        with pytest.raises(ValueError):
+            normalizar_cassetes(invalido)
+    assert normalizar_cassetes([]) is None
 
 
-def test_fragmentos_numero_ou_varios_nunca_ambos_nem_nenhum():
-    ok = [cas("A1"), cas("B1")]
-    assert validar_cassetes(AMOSTRAS, [cas("A1", varios=True), cas("B1", frag=2)]) == []
-    ambos = {"identificacao": "A1", "descricao": "x", "fragmentos": 2, "fragmentos_varios": True}
-    assert ("A1", "fragmentos") in campos(validar_cassetes(AMOSTRAS, [ambos, ok[1]]))
-    nenhum = {"identificacao": "A1", "descricao": "x", "fragmentos": None, "fragmentos_varios": False}
-    assert ("A1", "fragmentos") in campos(validar_cassetes(AMOSTRAS, [nenhum, ok[1]]))
-    for invalido in (0, -1, 2.5, True, "3"):
-        c = {"identificacao": "A1", "descricao": "x", "fragmentos": invalido, "fragmentos_varios": False}
-        assert ("A1", "fragmentos") in campos(validar_cassetes(AMOSTRAS, [c, ok[1]])), invalido
+def test_validar_exige_amostra_descricao_fragmentos_e_cassete_em_toda_amostra():
+    assert validar_cassetes(AMOSTRAS, letrar([cas("1"), cas("2", varios=True)], AMOSTRAS)) == []
+    erros = validar_cassetes(AMOSTRAS, letrar([cas("1", desc=" "), cas("9"), {**cas("1"), "fragmentos": None}], AMOSTRAS))
+    assert "A: descreva o cassete." in erros
+    assert any("escolha a amostra" in e for e in erros)
+    assert any("fragmentos" in e for e in erros)
+    assert "A amostra 2 não tem cassete registrado." in erros
 
 
-def test_descricao_obrigatoria():
-    assert ("A1", "descricao") in campos(validar_cassetes(AMOSTRAS, [cas("A1", desc="  "), cas("B1")]))
-
-
-def test_toda_amostra_precisa_de_cassete_mas_e_configuravel():
-    assert (None, "amostra") in campos(validar_cassetes(AMOSTRAS, [cas("A1")]))
-    assert validar_cassetes(AMOSTRAS, [cas("A1")], exigir_cassete_por_amostra=False) == []
-
-
-def test_laudo_consolidado_multiplas_amostras():
-    cassetes = [cas("B2", "Linfonodo menor", varios=True), cas("A1", "Colo uterino", 1), cas("B1", "Linfonodo", 3)]
-    assert montar_laudo_macroscopico(AMOSTRAS, cassetes) == (
-        "Amostra A - Útero:\n"
-        "  A1: Colo uterino (1 fragmento).\n"
-        "Amostra B - Linfonodos:\n"
-        "  B1: Linfonodo (3 fragmentos).\n"
-        "  B2: Linfonodo menor (vários fragmentos).\n"
-        "Total: 3 cassetes."
+def test_laudo_consolidado_por_amostra():
+    texto = montar_laudo_macroscopico(AMOSTRAS, [cas("2", "linfonodo", 3), cas("1", "colo", varios=True)])
+    assert texto == (
+        "Amostra 1 - Útero:\n"
+        "  Cassete A: colo (vários fragmentos).\n"
+        "Amostra 2 - Linfonodos:\n"
+        "  Cassete B: linfonodo (3 fragmentos).\n"
+        "Total: 2 cassetes."
     )
 
 
-def test_laudo_amostra_sem_cassete_e_total_singular():
-    texto = montar_laudo_macroscopico(AMOSTRAS, [cas("A1")])
-    assert "Amostra B - Linfonodos:\n  Sem cassetes registrados." in texto
-    assert texto.endswith("Total: 1 cassete.")
-
-
-AGHU = [{"amostra_aghu": 11, "descricao": "Linfonodos"}, {"amostra_aghu": 2, "descricao": "Útero"}]
-
-
-def test_letras_seguem_a_ordem_numerica_do_aghu():
-    codigos = amostras_com_codigo(AGHU)
-    assert [(a["codigo"], a["amostra_aghu"]) for a in codigos] == [("A", 2), ("B", 11)]  # 2 antes de 11 (não é ordem de texto)
-
-
-def test_letras_depois_de_z():
-    muitas = [{"amostra_aghu": i} for i in range(1, 29)]
-    codigos = [a["codigo"] for a in amostras_com_codigo(muitas)]
-    assert codigos[25:28] == ["Z", "AA", "AB"]
-
-
-def test_salvar_nao_exige_completude_mas_concluir_exige():
-    rascunho = {"cassetes": [cas("A1"), {"identificacao": "", "descricao": "", "fragmentos": None, "fragmentos_varios": False}]}
-    assert validar_dados_macroscopia(AGHU, rascunho, concluindo=False) == []
-    erros = validar_dados_macroscopia(AGHU, rascunho, concluindo=True)
-    assert erros and any("B" in e for e in erros)  # amostra B sem cassete
-    assert validar_dados_macroscopia(AGHU, {}, concluindo=False) == []
-    assert validar_dados_macroscopia(AGHU, {}, concluindo=True) == ["Registre ao menos um cassete."]
-
-
-def test_dados_completos_e_formato_invalido():
-    ok = {"cassetes": [cas("A1"), cas("B1", frag=2), cas("B2", varios=True)]}
-    assert validar_dados_macroscopia(AGHU, ok, concluindo=True) == []
-    assert validar_dados_macroscopia(AGHU, {"cassetes": "A1"}, concluindo=False) == ["A lista de cassetes está em formato inválido."]
-    erros = validar_dados_macroscopia(AGHU, {"cassetes": [cas("A1"), cas("B1"), cas("B3")]}, concluindo=True)
-    assert any(e.startswith("B2:") for e in erros)  # mensagem com a identificação
-
-
-def test_normalizar_cassetes_vazio_e_limpeza():
-    assert normalizar_cassetes(None) is None and normalizar_cassetes([]) is None
-    bruto = [{"identificacao": " b1 ", "descricao": " x ", "fragmentos": "3", "fragmentos_varios": False, "extra": "descartado"}]
-    assert normalizar_cassetes(bruto) == [{"identificacao": "B1", "descricao": "x", "fragmentos": 3, "fragmentos_varios": False}]
-    varios = [{"identificacao": "B2", "descricao": "y", "fragmentos": None, "fragmentos_varios": True}]
-    assert normalizar_cassetes(varios)[0]["fragmentos"] is None
-
-
-def test_normalizar_cassetes_rejeita_formato_invalido():
-    for invalido in ("A1", {"identificacao": "A1"}, [1, 2], [{"fragmentos_varios": "sim"}],
-                     [{"fragmentos": 2.5}], [{"fragmentos": True}], [{"fragmentos": "abc"}],
-                     [{"fragmentos": 10001}], [{"identificacao": "ABCDEF"}], [{"descricao": "x" * 501}],
-                     [{}] * 201):
-        try:
-            normalizar_cassetes(invalido)
-        except ValueError:
-            continue
-        raise AssertionError(f"deveria rejeitar: {str(invalido)[:40]}")
-
-
-def test_rascunho_incompleto_passa_na_normalizacao_mas_nao_no_concluir():
-    rascunho = [{"identificacao": "", "descricao": "", "fragmentos": None, "fragmentos_varios": False}]
-    normal = normalizar_cassetes(rascunho)
-    assert normal is not None
-    assert validar_dados_macroscopia(AGHU, {"cassetes": normal}, concluindo=True)
+def test_laudo_macro_e_a_descricao_com_a_divisao_em_cassetes():
+    dados = {"descricao_macroscopica": "Fragmentos irregulares, pardacentos.", "cassetes": [cas("1", "colo", 2), cas("2")]}
+    texto = laudo_macroscopico(dados, AMOSTRAS)
+    assert texto.startswith("Fragmentos irregulares, pardacentos.\n\nAmostra 1 - Útero:\n  Cassete A: colo (2 fragmentos).")
+    assert texto.endswith("Total: 2 cassetes.")
+    # Macros antigas, com o laudo digitado à parte, não perdem o texto.
+    assert laudo_macroscopico({**dados, "laudo_macroscopico": "Texto antigo"}, AMOSTRAS).endswith("Texto antigo")

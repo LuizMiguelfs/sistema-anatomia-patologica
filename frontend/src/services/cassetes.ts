@@ -1,15 +1,26 @@
 /**
  * Regras da macroscopia por amostra e cassete (espelho de src/helpers/macroscopia_cassetes.py).
  *
- * O backend é quem decide; aqui só se avisa antes de enviar (mesmo padrão de `camposFaltando`).
- * Qualquer mudança de regra deve ser feita nos DOIS arquivos. PONTOS A CONFIRMAR com o setor:
- * formato da identificação (B1), uso de "vários", letra por amostra e texto do laudo.
+ * O backend é quem decide; aqui só se avisa antes de enviar. Regras combinadas na reunião de 18/11:
+ * - cada amostra do AGHU (-1, -2...) é um frasco e gera um ou mais cassetes;
+ * - as letras seguem na solicitação inteira, na ordem das amostras (se a amostra 1 usou A e B, a
+ *   amostra 2 começa em C) e são dadas pelo sistema, sem subnumeração;
+ * - fragmentos de 1 a 10, ou "vários" acima de 10;
+ * - o laudo macro é a descrição + esta divisão em cassetes (coloração é do processamento).
+ * Qualquer mudança de regra deve ser feita nos DOIS arquivos.
  */
+
+export interface Coloracao {
+  codigo: string;
+  nome: string;
+}
 
 export interface Cassete {
   identificacao: string;
+  /** Número da amostra no AGHU (1, 2...). */
+  amostra_aghu: string | null;
   descricao: string;
-  /** Quantidade de fragmentos; nulo quando `fragmentos_varios` está marcado. */
+  /** 1 a 10; nulo quando `fragmentos_varios` está marcado. */
   fragmentos: number | null;
   fragmentos_varios: boolean;
 }
@@ -17,32 +28,16 @@ export interface Cassete {
 export interface AmostraAghu {
   amostra_aghu: string | number;
   descricao?: string | null;
+  id_aghu?: string;
+  identificador?: string;
 }
 
-export interface AmostraCodigo extends AmostraAghu {
-  /** Letra da amostra no formulário: A, B, C... */
-  codigo: string;
-}
-
-export interface ErroCassete {
-  identificacao: string | null;
-  campo: 'identificacao' | 'descricao' | 'fragmentos' | 'sequencia' | 'amostra';
-  mensagem: string;
-}
-
-const PADRAO_IDENTIFICACAO = /^([A-Z]{1,2})(\d{1,3})$/;
 export const TEXTO_VARIOS = 'vários';
+export const MAX_FRAGMENTOS = 10;
+const PADRAO_ANTIGO = /^([A-Z]{1,2})(\d{1,3})$/;
 
-export function normalizarIdentificacao(valor: unknown): string {
-  return String(valor ?? '').trim().toUpperCase();
-}
-
-function quebrar(identificacao: string): [string, number] | null {
-  const m = PADRAO_IDENTIFICACAO.exec(identificacao);
-  return m ? [m[1], Number(m[2])] : null;
-}
-
-function letra(indice: number): string {
+/** 0 -> A, 25 -> Z, 26 -> AA. */
+export function letra(indice: number): string {
   let texto = '';
   let n = indice;
   for (;;) {
@@ -52,135 +47,98 @@ function letra(indice: number): string {
   }
 }
 
-/** A, B, C... na ordem numérica de `amostra_aghu` (mesma regra do backend). */
-export function amostrasComCodigo(amostras: AmostraAghu[]): AmostraCodigo[] {
+/** Amostras na ordem do AGHU (1, 2, 3...). */
+export function amostrasOrdenadas<T extends AmostraAghu>(amostras: T[]): T[] {
   const chave = (a: AmostraAghu): [number, number, string] => {
     const v = String(a.amostra_aghu ?? '');
     return /^\d+$/.test(v) ? [0, Number(v), v] : [1, 0, v];
   };
-  return [...amostras]
-    .sort((x, y) => {
-      const a = chave(x);
-      const b = chave(y);
-      return a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
-    })
-    .map((a, i) => ({ ...a, codigo: letra(i) }));
+  return [...amostras].sort((x, y) => {
+    const a = chave(x);
+    const b = chave(y);
+    return a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
+  });
 }
 
-export function validarCassetes(
-  amostras: { codigo: string }[],
-  cassetes: Cassete[],
-  exigirCassetePorAmostra = true,
-): ErroCassete[] {
-  const erros: ErroCassete[] = [];
-  const letras = new Set(amostras.map((a) => normalizarIdentificacao(a.codigo)));
-  const vistos = new Set<string>();
-  const numerosPorLetra = new Map<string, number[]>();
-  const add = (identificacao: string | null, campo: ErroCassete['campo'], mensagem: string) =>
-    erros.push({ identificacao, campo, mensagem });
+/** Rascunhos antigos ("A1", "B2"): a letra apontava a amostra. */
+function amostraDoFormatoAntigo(c: Partial<Cassete>, amostras: AmostraAghu[]): string | null {
+  const m = PADRAO_ANTIGO.exec(String(c.identificacao ?? '').trim().toUpperCase());
+  if (!m) return null;
+  const i = amostras.findIndex((_, n) => letra(n) === m[1]);
+  return i >= 0 ? String(amostras[i].amostra_aghu) : null;
+}
 
+/** Agrupa pela amostra (mantendo a ordem dentro de cada uma) e dá as letras A, B, C... */
+export function letrar(cassetes: Partial<Cassete>[] | null | undefined, amostrasAghu: AmostraAghu[]): Cassete[] {
+  const amostras = amostrasOrdenadas(amostrasAghu);
+  const posicao = new Map(amostras.map((a, i) => [String(a.amostra_aghu), i]));
+  return (cassetes ?? [])
+    .map((c, i) => {
+      const bruta = c.amostra_aghu;
+      const amostra = bruta !== null && bruta !== undefined && String(bruta) !== '' ? String(bruta) : amostraDoFormatoAntigo(c, amostras);
+      return { i, c: { ...normalizarCassete(c), amostra_aghu: amostra } };
+    })
+    .sort((x, y) => (posicao.get(x.c.amostra_aghu ?? '') ?? posicao.size) - (posicao.get(y.c.amostra_aghu ?? '') ?? posicao.size) || x.i - y.i)
+    .map(({ c }, n) => ({ ...c, identificacao: letra(n) }));
+}
+
+function normalizarCassete(c: Partial<Cassete>): Cassete {
+  const varios = !!c.fragmentos_varios;
+  const bruto: unknown = c.fragmentos;
+  const qtd = varios || bruto === null || bruto === undefined || bruto === '' ? null : Number(bruto);
+  return {
+    identificacao: String(c.identificacao ?? '').trim().toUpperCase(),
+    amostra_aghu: c.amostra_aghu === null || c.amostra_aghu === undefined ? null : String(c.amostra_aghu),
+    descricao: String(c.descricao ?? '').trim(),
+    fragmentos: qtd,
+    fragmentos_varios: varios,
+  };
+}
+
+/** Lista pronta para envio: texto aparado, fragmentos como número (ou nulo quando "vários"). */
+export function normalizarCassetes(lista: unknown): Cassete[] {
+  return Array.isArray(lista) ? lista.map((c) => normalizarCassete(c as Partial<Cassete>)) : [];
+}
+
+/** Problemas que impedem concluir (vazia = tudo certo). Espera a lista já letrada. */
+export function validarCassetes(amostrasAghu: AmostraAghu[], cassetes: Cassete[]): string[] {
+  const amostras = amostrasOrdenadas(amostrasAghu);
+  const numeros = new Set(amostras.map((a) => String(a.amostra_aghu)));
+  const usadas = new Set<string>();
+  const erros: string[] = [];
   cassetes.forEach((c) => {
-    const ident = normalizarIdentificacao(c.identificacao);
-    const idOuNulo = ident || null;
-    const partes = quebrar(ident);
-    if (!partes) {
-      add(idOuNulo, 'identificacao', 'Identificação inválida. Use letra da amostra + número (ex.: B1).');
-    } else {
-      const [l, numero] = partes;
-      if (letras.size && !letras.has(l)) add(ident, 'identificacao', `A amostra ${l} não existe nesta solicitação.`);
-      if (numero < 1) add(ident, 'identificacao', 'A numeração começa em 1.');
-      if (vistos.has(ident)) add(ident, 'identificacao', `Cassete ${ident} repetido.`);
-      else numerosPorLetra.set(l, [...(numerosPorLetra.get(l) ?? []), numero]);
-      vistos.add(ident);
-    }
-
-    if (!String(c.descricao ?? '').trim()) add(idOuNulo, 'descricao', 'A descrição do cassete é obrigatória.');
-
-    const qtd = c.fragmentos;
-    const semQtd = qtd === null || qtd === undefined;
-    if (c.fragmentos_varios && !semQtd) {
-      add(idOuNulo, 'fragmentos', "Informe a quantidade OU marque 'vários', não os dois.");
-    } else if (!c.fragmentos_varios) {
-      if (semQtd) add(idOuNulo, 'fragmentos', "Informe a quantidade de fragmentos ou marque 'vários'.");
-      else if (!Number.isInteger(qtd) || (qtd as number) < 1) {
-        add(idOuNulo, 'fragmentos', 'A quantidade de fragmentos deve ser um inteiro maior que zero.');
-      }
+    const id = c.identificacao || '?';
+    if (!c.amostra_aghu || !numeros.has(c.amostra_aghu)) erros.push(`${id}: escolha a amostra de origem.`);
+    else usadas.add(c.amostra_aghu);
+    if (!c.descricao.trim()) erros.push(`${id}: descreva o cassete.`);
+    if (!c.fragmentos_varios && (c.fragmentos === null || c.fragmentos === undefined)) {
+      erros.push(`${id}: informe os fragmentos (1 a 10 ou vários).`);
     }
   });
-
-  [...numerosPorLetra.keys()].sort().forEach((l) => {
-    const numeros = numerosPorLetra.get(l) as number[];
-    const faltando: string[] = [];
-    for (let n = 1; n <= Math.max(...numeros); n += 1) if (!numeros.includes(n)) faltando.push(`${l}${n}`);
-    if (faltando.length) add(faltando[0], 'sequencia', `Sequência incompleta na amostra ${l}: falta(m) ${faltando.join(', ')}.`);
+  amostras.forEach((a) => {
+    if (!usadas.has(String(a.amostra_aghu))) erros.push(`A amostra ${a.amostra_aghu} não tem cassete registrado.`);
   });
-
-  if (exigirCassetePorAmostra) {
-    [...letras].filter(Boolean).sort().forEach((l) => {
-      if (!numerosPorLetra.has(l)) add(null, 'amostra', `A amostra ${l} não tem cassete registrado.`);
-    });
-  }
   return erros;
 }
 
-export function mensagemDoErro(e: ErroCassete): string {
-  return e.identificacao ? `${e.identificacao}: ${e.mensagem}` : e.mensagem;
-}
-
-/** Próxima identificação livre da amostra: se há B1 e B2, devolve B3. */
-export function proximaIdentificacao(cassetes: Cassete[], codigoAmostra: string): string {
-  const cod = normalizarIdentificacao(codigoAmostra);
-  const usados = cassetes
-    .map((c) => quebrar(normalizarIdentificacao(c.identificacao)))
-    .filter((p): p is [string, number] => !!p && p[0] === cod)
-    .map((p) => p[1]);
-  return `${cod}${(usados.length ? Math.max(...usados) : 0) + 1}`;
-}
-
-function ordenar(cassetes: Cassete[]): Cassete[] {
-  const chave = (c: Cassete): [string, number] => quebrar(normalizarIdentificacao(c.identificacao)) ?? ['~', 0];
-  return [...cassetes].sort((x, y) => {
-    const a = chave(x);
-    const b = chave(y);
-    return a[0] === b[0] ? a[1] - b[1] : a[0] < b[0] ? -1 : 1;
-  });
-}
-
-function fraseFragmentos(c: Cassete): string {
+export function fraseFragmentos(c: Cassete): string {
   if (c.fragmentos_varios) return `${TEXTO_VARIOS} fragmentos`;
   return `${c.fragmentos} fragmento${c.fragmentos === 1 ? '' : 's'}`;
 }
 
-/** Laudo macroscópico consolidado: uma seção por amostra (formato PROVISÓRIO, igual ao do backend). */
-export function montarLaudo(amostras: { codigo: string; descricao?: string | null }[], cassetes: Cassete[]): string {
-  const ordenados = ordenar(cassetes);
+/** Divisão das amostras em cassetes, como entra no laudo macro (igual ao backend). */
+export function montarLaudo(amostrasAghu: AmostraAghu[], cassetes: Cassete[]): string {
+  const amostras = amostrasOrdenadas(amostrasAghu);
+  const lista = letrar(cassetes, amostras);
   const linhas: string[] = [];
-  let total = 0;
   amostras.forEach((a) => {
-    const cod = normalizarIdentificacao(a.codigo);
-    const proprios = ordenados.filter((c) => (quebrar(normalizarIdentificacao(c.identificacao)) ?? [''])[0] === cod);
-    total += proprios.length;
+    const numero = String(a.amostra_aghu);
     const desc = String(a.descricao ?? '').trim();
-    linhas.push(`Amostra ${cod}${desc ? ` - ${desc}` : ''}:`);
-    proprios.forEach((c) => linhas.push(`  ${normalizarIdentificacao(c.identificacao)}: ${String(c.descricao).trim()} (${fraseFragmentos(c)}).`));
+    linhas.push(`Amostra ${numero}${desc ? ` - ${desc}` : ''}:`);
+    const proprios = lista.filter((c) => c.amostra_aghu === numero);
+    proprios.forEach((c) => linhas.push(`  Cassete ${c.identificacao}: ${c.descricao} (${fraseFragmentos(c)}).`));
     if (!proprios.length) linhas.push('  Sem cassetes registrados.');
   });
-  linhas.push(`Total: ${total} cassete${total === 1 ? '' : 's'}.`);
+  linhas.push(`Total: ${lista.length} cassete${lista.length === 1 ? '' : 's'}.`);
   return linhas.join('\n');
-}
-
-/** Lista pronta para envio: texto aparado e fragmentos como número (ou nulo quando "vários"). */
-export function normalizarCassetes(lista: unknown): Cassete[] {
-  if (!Array.isArray(lista)) return [];
-  return lista.map((c: Partial<Cassete>) => {
-    const varios = !!c.fragmentos_varios;
-    const bruto: unknown = c.fragmentos;
-    const qtd = varios || bruto === null || bruto === undefined || bruto === '' ? null : Number(bruto);
-    return {
-      identificacao: normalizarIdentificacao(c.identificacao),
-      descricao: String(c.descricao ?? '').trim(),
-      fragmentos: qtd,
-      fragmentos_varios: varios,
-    };
-  });
 }
