@@ -39,6 +39,11 @@ class UsuarioProviderInterface(ABC):
         """Altera perfil e situação. Não faz commit."""
 
     @abstractmethod
+    async def atualizar_nome(self, username: str, nome: str, agora: datetime) -> None:
+        """Grava o nome de exibição do usuário (sem commit)."""
+        ...
+
+    @abstractmethod
     async def commit(self) -> None:
         """Confirma a transação (alteração + auditoria juntas)."""
 

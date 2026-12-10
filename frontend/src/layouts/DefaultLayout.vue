@@ -1,124 +1,130 @@
+<!--
+  Moldura das telas autenticadas: menu lateral claro à esquerda (marca no topo, versão no rodapé)
+  e, à direita, o título da tela com quem está conectado.
+-->
 <template>
-  <div class="relative h-screen overflow-hidden md:flex">
-    <!-- Mobile Menu Header -->
-    <div class="bg-paper-sidebar text-gray-100 flex justify-between md:hidden shrink-0">
-      <router-link to="/" class="block p-4 text-white font-bold">{{ SYSTEM_TITLE }}</router-link>
-      <button @click="sidebarOpen = !sidebarOpen" class="p-4 focus:outline-none focus:bg-paper-active-link">
+  <div class="relative h-screen overflow-hidden bg-gray-50 md:flex">
+    <!-- Topo no celular -->
+    <div class="flex shrink-0 items-center justify-between border-b border-gray-200 bg-white md:hidden">
+      <router-link to="/" class="flex items-center gap-2.5 px-4 py-3 text-gray-900">
+        <MarcaSap class="h-7 w-7 text-blue-800" />
+        <span class="text-[15px] font-semibold leading-tight">{{ SYSTEM_TITLE }}</span>
+      </router-link>
+      <button class="p-4 text-gray-600" :aria-expanded="sidebarOpen" aria-label="Abrir o menu" @click="sidebarOpen = !sidebarOpen">
         <Bars3Icon class="h-6 w-6" />
       </button>
     </div>
 
-    <!-- Sidebar (Expansível / Recolhível) -->
-    <aside 
+    <!-- Menu lateral (recolhível) -->
+    <aside
       :class="[
         sidebarOpen ? 'translate-x-0' : '-translate-x-full',
-        isCollapsed ? 'md:w-20' : 'md:w-64'
-      ]" 
-      class="bg-paper-sidebar text-gray-100 pt-7 pb-2 px-2 absolute inset-y-0 left-0 transform md:relative md:translate-x-0 transition-all duration-300 ease-in-out z-20 h-full shrink-0 flex flex-col justify-between"
+        isCollapsed ? 'md:w-[72px]' : 'md:w-64'
+      ]"
+      class="absolute inset-y-0 left-0 z-20 flex h-full w-64 shrink-0 transform flex-col justify-between border-r border-gray-200 bg-white transition-all duration-200 ease-out md:relative md:translate-x-0"
     >
-      <div class="min-h-0 overflow-y-auto">
-        <!-- Clique em "Nome do Sistema" recolhe/expande a barra lateral -->
-        <div 
-          @click="toggleSidebar" 
-          title="Clique para recolher / expandir o menu"
-          class="cursor-pointer text-white flex items-center space-x-3 px-3 mb-6 hover:opacity-90 transition duration-150 group"
+      <div class="min-h-0 overflow-y-auto px-3 pt-5">
+        <!-- Marca: clique recolhe ou expande o menu -->
+        <button
+          type="button"
+          :title="isCollapsed ? 'Expandir o menu' : 'Recolher o menu'"
+          :class="isCollapsed ? 'justify-center px-0' : 'px-2'"
+          class="mb-6 flex w-full items-center gap-3 rounded-md py-1 text-left text-gray-900"
+          @click="toggleSidebar"
         >
-          <CubeTransparentIcon class="h-8 w-8 shrink-0 group-hover:scale-105 transition-transform" />
-          <span v-if="!isCollapsed" class="text-xl font-extrabold leading-snug break-words select-none">
-            {{ SYSTEM_TITLE }}
+          <MarcaSap class="h-9 w-9 shrink-0 text-blue-800" />
+          <span v-if="!isCollapsed" class="min-w-0 select-none">
+            <span class="block text-[15px] font-semibold leading-[1.25] tracking-[-0.005em]">{{ tituloMarca[0] }}<br />{{ tituloMarca[1] }}</span>
           </span>
-        </div>
+        </button>
 
-        <div class="px-3 my-4">
-          <div class="border-t border-white border-opacity-20"></div>
-        </div>
-
-        <!-- Links de Navegação (agrupados como no MVP) -->
-        <nav class="space-y-1">
+        <nav class="space-y-0.5 pb-4" aria-label="Menu principal">
           <router-link
             to="/"
             :title="isCollapsed ? 'Início' : ''"
-            :class="[isCollapsed ? 'justify-center px-2' : 'px-4']"
-            class="flex items-center space-x-3 py-2.5 rounded transition duration-200 hover:bg-paper-active-link hover:text-white"
+            :class="[isCollapsed ? 'justify-center' : 'px-2.5']"
+            class="item-menu"
           >
-            <HomeIcon class="h-6 w-6 shrink-0"/>
+            <HomeIcon class="h-[18px] w-[18px] shrink-0" />
             <span v-if="!isCollapsed" class="truncate">Início</span>
           </router-link>
 
           <template v-if="authStore.isAuthenticated">
-            <template v-for="grupo in GRUPOS_MENU" :key="grupo.titulo">
-              <p v-if="!isCollapsed" class="px-4 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+            <router-link
+              to="/solicitacoes/nao-retirados"
+              :title="isCollapsed ? 'Solicitações de exames' : ''"
+              :class="[isCollapsed ? 'justify-center' : 'px-2.5', { 'nav-ativo': emSolicitacoes }]"
+              class="item-menu"
+            >
+              <InboxStackIcon class="h-[18px] w-[18px] shrink-0" />
+              <span v-if="!isCollapsed" class="truncate">Solicitações de exames</span>
+            </router-link>
+            <template v-for="grupo in gruposVisiveis" :key="grupo.titulo">
+              <p v-if="!isCollapsed" class="px-2.5 pb-1 pt-5 text-xs font-medium text-gray-500">
                 {{ grupo.titulo }}
               </p>
-              <div v-else class="mx-3 my-2 border-t border-white border-opacity-20"></div>
+              <div v-else class="mx-3 my-3 border-t border-gray-200"></div>
               <router-link
                 v-for="item in grupo.itens"
                 :key="item.to"
                 :to="item.to"
                 :title="isCollapsed ? `${grupo.titulo}: ${item.rotulo}` : ''"
-                :class="[isCollapsed ? 'justify-center px-2' : 'pl-6 pr-4']"
-                class="flex items-center space-x-3 py-2 rounded text-sm transition duration-200 hover:bg-paper-active-link hover:text-white"
+                :class="[isCollapsed ? 'justify-center' : 'px-2.5']"
+                class="item-menu"
               >
-                <component :is="item.icone" class="h-5 w-5 shrink-0" />
+                <component :is="item.icone" class="h-[18px] w-[18px] shrink-0" />
                 <span v-if="!isCollapsed" class="truncate">{{ item.rotulo }}</span>
               </router-link>
             </template>
 
-            <div class="mx-3 my-3 border-t border-white border-opacity-20"></div>
+            <div class="mx-2.5 my-4 border-t border-gray-200"></div>
             <router-link
               to="/configuracoes"
               :title="isCollapsed ? 'Configurações' : ''"
-              :class="[isCollapsed ? 'justify-center px-2' : 'px-4']"
-              class="flex items-center space-x-3 py-2.5 rounded transition duration-200 hover:bg-paper-active-link hover:text-white"
+              :class="[isCollapsed ? 'justify-center' : 'px-2.5']"
+              class="item-menu"
             >
-              <Cog6ToothIcon class="h-6 w-6 shrink-0"/>
+              <Cog6ToothIcon class="h-[18px] w-[18px] shrink-0" />
               <span v-if="!isCollapsed" class="truncate">Configurações</span>
             </router-link>
           </template>
         </nav>
       </div>
 
-      <!-- Rodapé de Versão da Sidebar -->
-      <div v-if="!isCollapsed" class="px-4 pt-3 pb-1 border-t border-white/10 text-xs text-gray-400 mt-auto truncate transition-opacity duration-200">
-        <p class="font-semibold text-gray-200 truncate">{{ APP_NAME }}</p>
-        <p class="text-[11px] text-gray-400 truncate">Versão {{ APP_VERSION }} | HC-UFPE</p>
+      <!-- Rodapé: versão -->
+      <div v-if="!isCollapsed" class="mt-auto border-t border-gray-200 px-5 py-3 text-xs text-gray-500">
+        <p class="truncate">Versão {{ APP_VERSION }}</p>
+        <p class="truncate" :title="APP_NAME">HC-UFPE / EBSERH</p>
       </div>
-      <div v-else class="px-2 pt-3 pb-1 border-t border-white/10 text-[10px] text-center text-gray-400 mt-auto">
+      <div v-else class="mt-auto border-t border-gray-200 px-2 py-3 text-center text-[11px] text-gray-500">
         v{{ APP_VERSION }}
       </div>
     </aside>
+    <div v-if="sidebarOpen" class="fixed inset-0 z-10 bg-gray-900/20 md:hidden" aria-hidden="true" @click="sidebarOpen = false"></div>
 
-    <!-- Content -->
-    <div class="flex-1 flex flex-col bg-paper-bg overflow-y-auto h-full">
-      <header class="flex justify-between items-center gap-3 p-6 bg-white/80 backdrop-blur-md border-b border-gray-300 sticky top-0 z-10">
-        <div class="min-w-0">
-          <h1 class="text-2xl font-semibold text-paper-text">{{ $route.name }}</h1>
-        </div>
-        <div class="flex min-w-0 shrink-0 items-center gap-3">
-          <!-- Com qual perfil a pessoa entrou: visível em todas as telas (T1.2) -->
-          <div v-if="authStore.isAuthenticated" class="min-w-0 text-right leading-tight" :title="`${authStore.nomeExibicao} · Perfil: ${authStore.perfilRotulo ?? 'Não definido'}`">
-            <p class="hidden sm:block text-sm font-medium text-paper-text truncate max-w-56">{{ authStore.nomeExibicao }}</p>
-            <p class="text-xs text-gray-500">
-              <span class="hidden sm:inline">Perfil: </span>
-              <span class="inline-block max-w-32 sm:max-w-56 truncate align-bottom rounded-full bg-paper-primary/15 px-2 py-0.5 font-semibold text-paper-default">
-                <span class="sm:hidden">{{ authStore.perfilRotuloCurto ?? 'Não definido' }}</span>
-                <span class="hidden sm:inline">{{ authStore.perfilRotulo ?? 'Não definido' }}</span>
-              </span>
-            </p>
+    <!-- Conteúdo -->
+    <div class="flex h-full flex-1 flex-col overflow-y-auto">
+      <header class="sticky top-0 z-10 border-b border-gray-200 bg-gray-50/90 backdrop-blur">
+        <div class="container flex items-center justify-between gap-4 py-4">
+          <h1 class="min-w-0 truncate text-[22px] font-semibold leading-tight tracking-[-0.01em] text-gray-900">{{ tituloPagina }}</h1>
+          <div class="flex min-w-0 shrink-0 items-center gap-3">
+            <!-- Com qual perfil a pessoa entrou: visível em todas as telas (T1.2) -->
+            <div v-if="authStore.isAuthenticated" class="min-w-0 text-right leading-tight" :title="`${meuNome}, perfil ${authStore.perfilRotulo ?? 'não definido'}`">
+              <p class="hidden max-w-56 truncate text-sm font-medium text-gray-900 sm:block">{{ meuNome }}</p>
+              <p class="max-w-32 truncate text-xs text-gray-500 sm:max-w-56">
+                <span class="sm:hidden">{{ authStore.perfilRotuloCurto ?? 'Perfil não definido' }}</span>
+                <span class="hidden sm:inline">{{ authStore.perfilRotulo ?? 'Perfil não definido' }}</span>
+              </p>
+            </div>
+            <router-link v-if="!authStore.isAuthenticated" to="/login">
+              <Button variant="primary">Entrar</Button>
+            </router-link>
+            <ProfileDropdown v-else class="shrink-0" />
           </div>
-          <router-link v-if="!authStore.isAuthenticated" to="/login">
-            <Button variant="primary">
-              <template #icon>
-                <ArrowRightOnRectangleIcon class="h-5 w-5" />
-              </template>
-              Login
-            </Button>
-          </router-link>
-          <ProfileDropdown v-else class="shrink-0" />
         </div>
       </header>
       <main class="flex-1">
-        <div class="container py-4 md:py-6">
+        <div class="container py-6 md:py-8">
           <router-view />
         </div>
       </main>
@@ -127,17 +133,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
   HomeIcon,
   Cog6ToothIcon,
-  CubeTransparentIcon,
   Bars3Icon,
-  ArrowRightOnRectangleIcon,
-  InboxIcon,
-  InboxArrowDownIcon,
-  ArchiveBoxIcon,
+  InboxStackIcon,
   EyeIcon,
   BoltIcon,
   Squares2X2Icon,
@@ -145,46 +147,63 @@ import {
   MagnifyingGlassIcon,
   DocumentMagnifyingGlassIcon,
 } from '@heroicons/vue/24/outline';
+import MarcaSap from '../components/MarcaSap.vue';
 import ProfileDropdown from '../components/ProfileDropdown.vue';
 import Button from '../components/Button.vue';
 import { useAuthStore } from '../stores/auth';
+import { fasesDoMenu } from '../services/permissoes';
+import { nomeProprio } from '../services/nomes';
 import { APP_VERSION, APP_NAME, SYSTEM_TITLE } from '../config/version';
 
-/** Menu do MVP: Solicitações de Exames e as fases do setor (00-validacao-negocio / escopo do MVP). */
+/** Menu do MVP: Início, Solicitações de exames e as fases do setor (00-validacao-negocio / escopo do MVP). */
 const GRUPOS_MENU = [
   {
-    titulo: 'Solicitações de Exames',
+    titulo: 'Fase pré-analítica',
     itens: [
-      { to: '/solicitacoes/nao-retirados', rotulo: 'Não retirados', icone: InboxIcon },
-      { to: '/solicitacoes/localizar', rotulo: 'Localizar exame', icone: InboxIcon },
-      { to: '/solicitacoes/retirados', rotulo: 'Retirados', icone: InboxArrowDownIcon },
-      { to: '/solicitacoes/arquivados', rotulo: 'Arquivados', icone: ArchiveBoxIcon },
-      { to: '/revisoes', rotulo: 'Revisão e liberação', icone: DocumentMagnifyingGlassIcon },
+      { to: '/fases/macroscopia', etapa: 'MACROSCOPIA', rotulo: 'Macroscopia', icone: EyeIcon },
+      { to: '/fases/congelacao', etapa: 'CONGELACAO', rotulo: 'Congelação', icone: BoltIcon },
+      { to: '/fases/processamento', etapa: 'PROCESSAMENTO', rotulo: 'Processamento Técnico', icone: Squares2X2Icon },
+      { to: '/fases/ihq', etapa: 'IHQ', rotulo: 'IHQ', icone: BeakerIcon },
     ],
   },
   {
-    titulo: 'Fase Pré-Analítica',
+    titulo: 'Fase analítica',
     itens: [
-      { to: '/fases/macroscopia', rotulo: 'Macroscopia', icone: EyeIcon },
-      { to: '/fases/congelacao', rotulo: 'Congelação', icone: BoltIcon },
-      { to: '/fases/processamento', rotulo: 'Processamento Técnico', icone: Squares2X2Icon },
-      { to: '/fases/ihq', rotulo: 'IHQ', icone: BeakerIcon },
-    ],
-  },
-  {
-    titulo: 'Fase Analítica',
-    itens: [
-      { to: '/fases/microscopia', rotulo: 'Microscopia', icone: MagnifyingGlassIcon },
-      { to: '/fases/revisao-de-lamina', rotulo: 'Revisão de Lâmina', icone: DocumentMagnifyingGlassIcon },
+      { to: '/fases/microscopia', etapa: 'MICROSCOPIA', rotulo: 'Microscopia', icone: MagnifyingGlassIcon },
+      { to: '/fases/revisao-de-lamina', etapa: 'REVISAO', rotulo: 'Revisão de Lâmina', icone: DocumentMagnifyingGlassIcon },
     ],
   },
 ];
+
+/** Só as filas da parte do setor do perfil (Início, Solicitações e Configurações são de todos). */
+const minhasFases = ref<string[]>([]);
+const gruposVisiveis = computed(() => GRUPOS_MENU
+  .map((g) => ({ ...g, itens: g.itens.filter((i) => minhasFases.value.includes(i.etapa)) }))
+  .filter((g) => g.itens.length));
+
+/** Solicitações de exames: uma entrada no menu; Não retirados, Localizar, Retirados e Arquivados são abas na tela. */
+const emSolicitacoes = computed(() => route.path.startsWith('/solicitacoes'));
 
 const sidebarOpen = ref(false);
 const isCollapsed = ref(false);
 
 const route = useRoute();
 const authStore = useAuthStore();
+const meuNome = computed(() => nomeProprio(authStore.user?.username, authStore.nomeExibicao));
+
+watch(() => (authStore.user ? `${authStore.user.username}:${authStore.user.role}` : ''), async (chave) => {
+  minhasFases.value = chave ? await fasesDoMenu(chave) : [];
+}, { immediate: true });
+
+/** "Sistema de / Anatomia Patológica": quebra o nome em duas linhas equilibradas no menu. */
+const tituloMarca = computed(() => {
+  const nome = String(SYSTEM_TITLE.value);
+  const corte = nome.indexOf(' ', Math.floor(nome.length / 3));
+  return corte > 0 ? [nome.slice(0, corte), nome.slice(corte + 1)] : [nome, ''];
+});
+
+/** O nome da rota traz o grupo ("Fase Analítica · Microscopia"); o menu já mostra o grupo, o título fica com a tela. */
+const tituloPagina = computed(() => String(route.meta.titulo ?? String(route.name ?? '').split(' · ').pop()));
 
 const toggleSidebar = () => {
   isCollapsed.value = !isCollapsed.value;
@@ -195,3 +214,33 @@ watch(() => route.path, () => {
   sidebarOpen.value = false;
 });
 </script>
+
+<style scoped>
+.item-menu {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0.375rem;
+  padding-top: 0.4375rem;
+  padding-bottom: 0.4375rem;
+  font-size: 0.875rem;
+  color: var(--color-gray-700);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.item-menu :deep(svg) {
+  color: var(--color-gray-400);
+}
+.item-menu:hover {
+  background: var(--color-gray-100);
+  color: var(--color-gray-900);
+}
+.item-menu.nav-ativo {
+  background: var(--color-blue-50);
+  color: var(--color-blue-800);
+  font-weight: 500;
+  box-shadow: inset 2px 0 0 var(--color-blue-800);
+}
+.item-menu.nav-ativo :deep(svg) {
+  color: var(--color-blue-700);
+}
+</style>
