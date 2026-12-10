@@ -12,6 +12,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import HTTPException
 
+from ..helpers.aghu_csv_helper import amostras_da_lista
 from ..providers.interfaces.solicitacao_provider_interface import (
     SolicitacaoProviderInterface, ConflitoDeMovimentacao,
 )
@@ -72,8 +73,9 @@ async def listar_solicitacoes(
 
 
 def _item(linha: Dict[str, Any]) -> Dict[str, Any]:
-    """Normaliza tipos vindos do SQLite (urgente 0/1)."""
-    return {**linha, "urgente": bool(linha.get("urgente"))}
+    """Normaliza tipos vindos do SQLite (urgente 0/1) e monta as amostras com o número do AGHU."""
+    return {**linha, "urgente": bool(linha.get("urgente")), "devolvida": bool(linha.get("devolvida")),
+            "amostras": amostras_da_lista(linha)}
 
 
 async def marcar_retirado(

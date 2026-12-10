@@ -27,8 +27,24 @@ class SolicitacaoProviderInterface(ABC):
         """Inicia a seção de decisão transacional para o fluxo clínico."""
         raise NotImplementedError
 
-    async def atribuir_responsavel(self, solicitacao_id: int, login: str, anterior: Optional[str], etapa: str, perfil: str) -> bool:
-        """Atribui a um profissional ativo se a fase e a atribuição ainda conferem."""
+    async def atribuir_responsavel(self, solicitacao_id: int, login: str, anterior: Optional[str], etapa: str,
+                                   perfis: List[str]) -> bool:
+        """Atribui a um profissional ativo (de um dos perfis) se a fase e a atribuição ainda conferem."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def pendentes_para_distribuir(self, etapa: str) -> List[Dict[str, Any]]:
+        """Pendentes da fase (id, identificador_interno, responsavel), na ordem da fila."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def tem_fase_registrada(self, solicitacao_id: int) -> bool:
+        """Se alguma fase já gravou informação (rascunho ou conclusão) para a solicitação."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def profissionais_ativos(self, perfis: List[str]) -> List[Dict[str, Any]]:
+        """Usuários ativos dos perfis informados: login, nome e perfil."""
         raise NotImplementedError
 
     async def alterar_urgencia(self, solicitacao_id: int, dados: Dict[str, Any]) -> bool:
@@ -181,6 +197,18 @@ class SolicitacaoProviderInterface(ABC):
 
     async def decidir_ocorrencia(self, dados: Dict[str, Any]) -> None:
         """Atualiza a situação da ocorrência."""
+        raise NotImplementedError
+
+    async def ocorrencias_da_solicitacao(self, solicitacao_id: int) -> List[Dict[str, Any]]:
+        """Ocorrências registradas para a solicitação (devoluções, reapresentações e cancelamentos)."""
+        raise NotImplementedError
+
+    async def resolver_ocorrencia(self, dados: Dict[str, Any]) -> bool:
+        """Encerra uma devolução em aberto, sem commit; False se ela já estava encerrada."""
+        raise NotImplementedError
+
+    async def urgencias_da_solicitacao(self, solicitacao_id: int) -> List[Dict[str, Any]]:
+        """Marcações e retiradas de urgência da solicitação (trilha de auditoria)."""
         raise NotImplementedError
 
     async def vincular_ocorrencias(self, numero: str, solicitacao_id: int) -> None:

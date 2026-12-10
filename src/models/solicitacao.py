@@ -49,6 +49,9 @@ class SolicitacaoExame(Base):
     urgencia_motivo = Column(Text)
     urgencia_por = Column(String(100))
     urgencia_em = Column(String(40))
+    origem_aghu = Column(String(40))  # Ambulatório, Internação, Paciente Externo ou Cirurgia (cópia do AGHU)
+    unidade_solicitante = Column(String(120))  # unidade/clínica que pediu o exame (cópia do AGHU)
+    especialidade_solicitante = Column(String(120))  # especialidade do pedido (cópia do AGHU)
     retirado_em = Column(String(40))  # UTC; material retirado da recepção (encerra a etapa RECEPCAO)
     responsavel = Column(String(128))
     retirado_por = Column(String(100))
@@ -131,7 +134,8 @@ class SolicitacaoMovimentacao(Base):
 
 
 class SolicitacaoInconformidade(Base):
-    """Inconformidade da solicitação (RF020); aberta impede o avanço (RF019)."""
+    """Ocorrência da solicitação (RF011/RF020): devolução para correção (motivos padronizados do papel
+    de não conformidade), reapresentação e cancelamento. Devolução em aberto impede a retirada (RF019)."""
 
     __tablename__ = "solicitacao_inconformidades"
     numero_aghu = Column(String(20), index=True)
@@ -144,6 +148,10 @@ class SolicitacaoInconformidade(Base):
     criado_por = Column(String(100), nullable=False)
     criado_em = Column(String(40), nullable=False)
     resolvido_em = Column(String(40))
+    resolvido_por = Column(String(100))
+    tipo = Column(String(20))  # DEVOLUCAO ou CANCELAMENTO (nulo nos registros anteriores)
+    motivos = Column(Text)  # JSON: códigos de MOTIVOS_DEVOLUCAO
+    observacao = Column(Text)
 
 
 class FluxoTransicao(Base):

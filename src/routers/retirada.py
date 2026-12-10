@@ -23,6 +23,14 @@ router = APIRouter(
 NumeroAghu = Union[int, str]
 
 
+class AmostraLista(BaseModel):
+    """Amostra numa linha da lista: número no AGHU (<solicitação>-<n>), rótulo no SAP e descrição."""
+    amostra_aghu: NumeroAghu
+    descricao: Optional[str] = None
+    id_aghu: str
+    identificador: str
+
+
 class SolicitacaoItem(BaseModel):
     """Linha das listas "Não retirados" e "Retirados"."""
     id: int
@@ -34,7 +42,7 @@ class SolicitacaoItem(BaseModel):
     etapa_atual: str
     status: str
     urgente: bool
-    urgencia_origem: Optional[str] = None  # TIPO_EXAME (Congelação), AGHU ou MANUAL
+    urgencia_origem: Optional[str] = None  # TIPO_EXAME (Congelação) ou MANUAL (marcada no SAP)
     urgencia_motivo: Optional[str] = None
     criado_em: str  # abertura no SAP: marco de abertura aprovado
     atualizado_em: Optional[str] = None
@@ -45,6 +53,8 @@ class SolicitacaoItem(BaseModel):
     recebido_aghu_em: Optional[str] = None  # recebimento no AGHU (nulo se o AGHU não informar)
     qtd_amostras: int
     descricao_amostras: Optional[str] = None
+    amostras: List[AmostraLista] = Field(default_factory=list)
+    devolvida: bool = False  # devolvida para correção, aguardando o material reapresentado
 
 
 class AlertaUrgencia(BaseModel):

@@ -62,20 +62,32 @@ export function detalheDoEvento(evento: EventoHistorico): string | null {
     return [campo(evento.dados_novos, 'motivo'), campo(evento.dados_novos, 'explicacao')].filter(Boolean).join(' · ');
   }
   if (acao === 'ATRIBUIR_MACRO' || acao === 'ASSUMIR_EXAME') return campo(evento.dados_novos, 'responsavel');
-  if (acao === 'MARCAR_URGENCIA' || acao === 'RETIRAR_URGENCIA') return campo(evento.dados_novos, 'motivo');
+  if (acao === 'MARCAR_URGENCIA' || acao === 'RETIRAR_URGENCIA' || acao === 'PEDIR_IHQ') return campo(evento.dados_novos, 'motivo');
   if (acao === 'DESFAZER_RETIRADA') {
     const origem = campo(evento.dados_anteriores, 'etapa_atual');
     return origem ? `Voltou de ${rotuloEtapa(origem)} para a Recepção` : 'Voltou para a Recepção';
   }
-  if (acao === 'MARCAR_RETIRADO' || acao.startsWith('CONCLUIR_') || ACOES_DE_MOVIMENTO.has(acao)) {
+  if (ACOES_DE_MOVIMENTO.has(acao)) {
+    // Encaminhar e retornar: para onde foi e por quê.
+    const motivo = campo(evento.dados_novos, 'motivo');
+    return [destino ? `Seguiu para ${rotuloEtapa(destino)}` : null, motivo].filter(Boolean).join(': ') || null;
+  }
+  if (acao === 'MARCAR_RETIRADO' || acao.startsWith('CONCLUIR_')) {
     return destino ? `Seguiu para ${rotuloEtapa(destino)}` : null;
   }
   return null;
 }
 
+/** Ações que aparecem em "Ocorrências" (devolução, cancelamento, urgência) e não no histórico de movimentações. */
+export function ehOcorrencia(acao: string): boolean {
+  const codigo = acao.toUpperCase();
+  return codigo.startsWith('OCORRENCIA_') || codigo === 'MARCAR_URGENCIA' || codigo === 'RETIRAR_URGENCIA';
+}
+
 /** Eventos em ordem cronológica (do primeiro ao último), já com rótulos em português. */
-export function montarLinhaDoTempo(eventos: EventoHistorico[]): ItemLinhaDoTempo[] {
+export function montarLinhaDoTempo(eventos: EventoHistorico[], semOcorrencias = false): ItemLinhaDoTempo[] {
   return [...eventos]
+    .filter((e) => !semOcorrencias || !ehOcorrencia(e.acao))
     .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id)
     .map((e) => ({
       id: e.id,
